@@ -68,6 +68,9 @@ We differ on purpose where Hackvertor prints an error or nothing: we keep the ta
 Seen on Caido 0.60.1 with SDK 0.57. Check again after upgrades.
 
 - `sdk.events.onUpstream` only fires for hosts in an Upstream Plugins rule (Settings → Network). `setup.ts` manages that rule. Uninstalling the plugin removes it.
+- At startup, Caido loads that rule **before** it starts plugins, so it is not connected after a restart. `reconnect.ts` saves the same rule again to fix it.
+- A backend event handler stops running once it returns. Await anything it started, such as `pendingWrites()`.
+- Caido can reload an editor at any time, which clears its selection. Read the selection once, as `selectionTarget` does, and check it before changing the text.
 - `*.example.com` does not match `example.com`. Caido rejects uppercase hosts, `host:port` and IPv6 in the rule.
 - HTTP History and Replay store the request as typed. Only the Sent tab shows the converted one.
 - Replay view modes receive the last **sent** request, or nothing before the first send. Use `openReplayRequest` instead.
@@ -87,9 +90,9 @@ Unit tests cannot catch SDK behaviour, so check interface and request changes in
 
 1. Plugins → **Install Package** → `dist/plugin_package.zip`. If the button is greyed out, uninstall the old version first.
 2. Run a small local server that returns what it receives.
-3. Send from Replay and compare the server's copy with the Sent tab. Test edited but unsent requests, a host that is not enabled, and a project switch.
+3. Send from Replay and compare the server's copy with the Sent tab. Test edited but unsent requests, a host that is not enabled, a project switch, and a **Caido restart**: tags must still be converted and saved variables must still be there.
 
-Not tested so far: HTTP/2, the desktop app, Windows, macOS, and variables after a Caido restart.
+Tested on Linux and Windows 11. Not tested so far: the desktop app and macOS. Caido 0.60.1 sent HTTP/1.1 even to a server that supports HTTP/2.
 
 ## README images
 

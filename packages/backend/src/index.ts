@@ -12,6 +12,7 @@ import {
   type Variable,
 } from "shared";
 
+import { reconnect } from "./reconnect";
 import type { BackendSDK } from "./types";
 import { clearSent, listSent, onUpstream } from "./upstream";
 import {
@@ -77,9 +78,9 @@ export async function init(sdk: BackendSDK) {
   sdk.api.register("getSent", getSent);
   sdk.api.register("clearSent", clearSentLog);
 
-  sdk.events.onUpstream((upstreamSdk, request) => {
+  sdk.events.onUpstream(async (upstreamSdk, request) => {
     try {
-      return onUpstream(upstreamSdk, request);
+      return await onUpstream(upstreamSdk, request);
     } catch (err) {
       upstreamSdk.console.error(
         `Tagvertor could not convert a request: ${err}`,
@@ -95,4 +96,8 @@ export async function init(sdk: BackendSDK) {
   });
 
   await loadVariables(sdk);
+
+  reconnect(sdk).catch((err) =>
+    sdk.console.error(`Tagvertor could not reconnect its host rule: ${err}`),
+  );
 }

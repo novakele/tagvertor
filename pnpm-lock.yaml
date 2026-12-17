@@ -76,6 +76,9 @@ importers:
       backend:
         specifier: workspace:*
         version: link:../backend
+      vitest:
+        specifier: 3.2.4
+        version: 3.2.4(@types/debug@4.1.13)(@types/node@24.0.0)(jiti@2.7.0)(lightningcss@1.32.0)
       vue-tsc:
         specifier: 3.1.1
         version: 3.1.1(typescript@5.5.4)

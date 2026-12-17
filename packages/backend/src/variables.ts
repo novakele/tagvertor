@@ -40,11 +40,22 @@ async function changed(sdk: BackendSDK, name: string, save: boolean) {
     await previous;
     await write(sdk, name);
   })();
-  queue = done.catch((err) =>
-    sdk.console.error(`Tagvertor could not save variable ${name}: ${err}`),
-  );
+  const settled = done
+    .catch((err) =>
+      sdk.console.error(`Tagvertor could not save variable ${name}: ${err}`),
+    )
+    .then(() => {
+      if (queue === settled) queue = undefined;
+    });
+  queue = settled;
   await done;
 }
+
+/**
+ * Caido stops running this code once a request handler returns, so the handler
+ * has to wait for values that must survive a restart.
+ */
+export const pendingWrites = (): Promise<void> | undefined => queue;
 
 export async function loadVariables(sdk: BackendSDK) {
   const db = await sdk.meta.db();

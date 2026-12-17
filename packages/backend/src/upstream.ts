@@ -9,7 +9,7 @@ import {
 } from "shared";
 
 import type { BackendSDK } from "./types";
-import { liveStore } from "./variables";
+import { liveStore, pendingWrites } from "./variables";
 
 const MAX_RECORDS = 100;
 const MAX_TEXT = 20_000;
@@ -32,10 +32,10 @@ function hasMarker(bytes: Uint8Array): boolean {
 }
 
 /** Called by Caido for every request to a host enabled on the Setup tab. */
-export function onUpstream(
+export async function onUpstream(
   sdk: BackendSDK,
   request: RequestSpecRaw,
-): RequestSpec | undefined {
+): Promise<RequestSpec | undefined> {
   const bytes = request.getRaw();
   if (!hasMarker(bytes)) return undefined;
 
@@ -46,6 +46,7 @@ export function onUpstream(
     { variables: liveStore(sdk) },
   );
   if (result.converted === 0 && result.issues.length === 0) return undefined;
+  await pendingWrites();
 
   const record: SentRecord = {
     id: nextId++,

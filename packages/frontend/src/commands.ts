@@ -3,7 +3,11 @@ import type { TagDef } from "shared";
 
 import DecodeDialog from "./components/DecodeDialog.vue";
 import InsertDialog from "./components/InsertDialog.vue";
-import { insertIntoEditor } from "./editor/insert";
+import {
+  insertIntoEditor,
+  replaceTarget,
+  selectionTarget,
+} from "./editor/insert";
 import { openReplayRequest } from "./replay";
 import { loadSetup } from "./setup";
 import { activeTab, converterInput, PAGE } from "./state";
@@ -42,7 +46,7 @@ export function registerCommands(sdk: FrontendSDK) {
           return;
         }
         const view = editor.getEditorView();
-        const selection = editor.getSelectedText();
+        const target = selectionTarget(view);
         const host = await currentHost(sdk, context);
         loadSetup(sdk).catch(() => undefined);
         const dialog = sdk.window.showDialog(
@@ -50,14 +54,17 @@ export function registerCommands(sdk: FrontendSDK) {
             component: InsertDialog,
             props: {
               sdk,
-              selection,
+              selection: target.text,
               host,
             },
             events: {
               pick: (tag) => {
                 dialog.close();
                 // Let the dialog release focus before the editor takes it.
-                setTimeout(() => insertIntoEditor(view, tag as TagDef), 50);
+                setTimeout(() => {
+                  if (!insertIntoEditor(view, tag as TagDef, target))
+                    warn("The request changed. Select the text again");
+                }, 50);
               },
             },
           },
@@ -67,20 +74,22 @@ export function registerCommands(sdk: FrontendSDK) {
     },
     "tagvertor:convert": {
       name: "Convert selected tags now",
-      run: async (context: CommandContext) => {
+      run: async () => {
         const editor = sdk.window.getActiveEditor();
-        const text = selectionOf(sdk, context);
-        if (!editor || editor.isReadOnly() || text === "") {
+        const view = editor?.getEditorView();
+        const target = view && selectionTarget(view);
+        if (!target || editor?.isReadOnly() === true || target.text === "") {
           warn("Select some tags in an editable request first");
           return;
         }
-        const result = await sdk.backend.preview({ text });
+        const result = await sdk.backend.preview({ text: target.text });
         if (result.issues[0]) warn(result.issues[0].message);
         else if (result.hex !== undefined)
           warn("The result is binary and cannot be typed into the editor");
         else if (result.converted === 0)
           warn("There are no tags in the selection");
-        else editor.replaceSelectedText(result.output);
+        else if (!replaceTarget(view, target, result.output))
+          warn("The request changed. Select the text again");
       },
     },
     "tagvertor:decode": {

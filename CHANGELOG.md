@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.3]
+
+Three fixes. Please update: the first one affects everybody.
+
+- After Caido restarted, tags were sent **unconverted** until you saved your hosts again. Tagvertor now reconnects by itself
+- Insert tag sometimes put the tag at the top of the request instead of around the selected text
+- Variables saved by a tag, such as `<@set_token(true)>`, were lost when Caido restarted
+
+Also tested on Windows 11, with Caido's command-line version.
+
 ## [0.1.2]
 
 Results now match Hackvertor. Its documentation differs from what it really does in several places, so 0.1.1 gave different results for some tags.

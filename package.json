@@ -1,13 +1,13 @@
 {
   "name": "tagvertor",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@10.20.0",
   "scripts": {
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint packages/shared/src packages/backend/src packages/frontend/src",
-    "test": "pnpm --filter tagvertor-shared test",
+    "test": "pnpm --filter tagvertor-shared --filter frontend test",
     "docs:tags": "node scripts/gen-tag-docs.mjs",
     "build:shared": "pnpm --filter tagvertor-shared build",
     "build": "pnpm build:shared && caido-dev build && pnpm zip:rename",
