@@ -94,7 +94,7 @@ Open **Tagvertor** in the sidebar, then **Setup** (1). Type a host (2) and click
 
 The image shows both requests as they are on screen, plus any text you would have to scroll to see. It starts in Caido's colours. **Light** gives dark text on white, which saves ink when printing, and **Frame** removes the window around the requests if your report has its own. Everything is made inside Caido: nothing is uploaded.
 
-**Copy** is greyed out if Caido is not opened on `localhost` or over HTTPS, because browsers do not allow it. Use **Save** instead.
+**Copy** is greyed out if Caido is not opened on `localhost` or over HTTPS, because browsers do not allow it. Right-click the preview and choose **Copy image** instead, or use **Save**.
 
 > [!WARNING]
 > The image also shows the tokens and client data in the request. Check it before you share it.

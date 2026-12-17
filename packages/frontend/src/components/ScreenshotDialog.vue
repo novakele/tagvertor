@@ -129,8 +129,8 @@ const save = () => {
     <span class="text-caption text-fg-muted">
       Check the image for tokens and client data before you share it.
       <template v-if="!copyable">
-        Copy needs Caido to be opened on localhost or over HTTPS, so use Save
-        here.
+        To copy it here, right-click the image and choose Copy image. The Copy
+        button only works when Caido is opened on localhost or over HTTPS.
       </template>
     </span>
   </div>
