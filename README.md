@@ -11,6 +11,7 @@
 - [Recipes](#recipes)
 - [Something is not working](#something-is-not-working)
 - [All tags](docs/TAGS.md)
+- [Roadmap](ROADMAP.md)
 
 ## Install
 

@@ -1,6 +1,6 @@
 # Tagvertor: guide for AI agents
 
-Caido plugin. Users write `<@base64>hello</@base64>` in a request, and the server receives `aGVsbG8=`. Read `README.md` for what users see and `docs/TAGS.md` for every tag.
+Caido plugin. Users write `<@base64>hello</@base64>` in a request, and the server receives `aGVsbG8=`. Read `README.md` for what users see and `docs/TAGS.md` for every tag. `ROADMAP.md` lists what is planned: when something ships, move it from there to `CHANGELOG.md`.
 
 ## Rules
 
