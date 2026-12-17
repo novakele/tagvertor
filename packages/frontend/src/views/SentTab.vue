@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import Button from "primevue/button";
 import type { SentRecord } from "shared";
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 
+import { focus, type HeaderChoice, type HeaderChoices } from "@/focus";
 import { useSDK } from "@/plugins/sdk";
 
 const sdk = useSDK();
@@ -31,15 +32,51 @@ const LAYOUTS = [
 ] as const;
 type Layout = (typeof LAYOUTS)[number]["id"];
 
-/** Caido keeps this between visits and restarts. */
-const stored = sdk.storage.get() as { sentLayout?: Layout } | undefined;
+/** Caido keeps these between visits and restarts. */
+type Stored = {
+  sentLayout?: Layout;
+  sentFocus?: boolean;
+  sentHeaders?: HeaderChoices;
+};
+const stored = sdk.storage.get() as Stored | undefined;
 const layout = ref<Layout>(
   stored?.sentLayout === "stacked" ? "stacked" : "side",
 );
-const setLayout = async (next: Layout) => {
-  layout.value = next;
-  await sdk.storage.set({ sentLayout: next });
+const focused = ref(stored?.sentFocus === true);
+const choices = ref<HeaderChoices>({ ...stored?.sentHeaders });
+const choosing = ref(false);
+watch([layout, focused, choices], () =>
+  sdk.storage.set({
+    sentLayout: layout.value,
+    sentFocus: focused.value,
+    sentHeaders: { ...choices.value },
+  }),
+);
+
+const toggleHeader = ({ name, shown, automatic }: HeaderChoice) => {
+  const { [name.toLowerCase()]: _, ...others } = choices.value;
+  // Only remember what differs from the automatic choice.
+  choices.value =
+    !shown === automatic ? others : { ...others, [name.toLowerCase()]: !shown };
 };
+
+const focusResult = computed(() =>
+  focused.value && selected.value
+    ? focus(selected.value, choices.value)
+    : undefined,
+);
+const sides = computed(() => {
+  const record = selected.value;
+  if (!record) return [];
+  const { before, after } = focusResult.value ?? {
+    before: [{ text: record.before, marker: false }],
+    after: [{ text: record.after, marker: false }],
+  };
+  return [
+    { title: "You wrote", pieces: before, issues: record.issues },
+    { title: "Server received", pieces: after, issues: [] },
+  ];
+});
 
 const clear = async () => {
   await sdk.backend.clearSent();
@@ -56,9 +93,38 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
     >
       <div class="flex items-center gap-3">
         <span class="flex-1 text-fg-muted">
-          The last 100 requests that contained tags, exactly as they left Caido.
-          Kept until you switch projects or restart Caido.
+          The last 100 requests with tags, until you switch projects or restart.
         </span>
+        <button
+          v-if="focused && selected"
+          type="button"
+          class="px-2 py-1 rounded cursor-pointer shrink-0"
+          :class="
+            choosing
+              ? 'bg-surface-selected text-fg-secondary'
+              : 'hover:bg-surface-hover'
+          "
+          :aria-expanded="choosing"
+          data-testid="focus-headers"
+          @click="choosing = !choosing"
+        >
+          <i class="fas fa-list-check"></i> Headers
+        </button>
+        <button
+          type="button"
+          class="px-2 py-1 rounded cursor-pointer shrink-0"
+          :class="
+            focused
+              ? 'bg-surface-selected text-fg-secondary'
+              : 'hover:bg-surface-hover'
+          "
+          :aria-pressed="focused"
+          title="Hide what your tags did not touch"
+          data-testid="focus"
+          @click="focused = !focused"
+        >
+          <i class="fas fa-filter"></i> Focus
+        </button>
         <div class="flex shrink-0 gap-1" role="group" aria-label="Layout">
           <button
             v-for="option in LAYOUTS"
@@ -72,7 +138,7 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
             "
             :aria-pressed="layout === option.id"
             :data-testid="`layout-${option.id}`"
-            @click="setLayout(option.id)"
+            @click="layout = option.id"
           >
             <i :class="option.icon"></i> {{ option.label }}
           </button>
@@ -112,6 +178,31 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
         </p>
       </div>
     </div>
+    <div
+      v-if="focusResult && choosing"
+      class="p-3 rounded bg-surface-raised flex flex-col gap-2 shrink-0"
+      data-testid="header-choices"
+    >
+      <span class="text-fg-muted">
+        Headers to show. Your choices also apply to other requests. This only
+        changes what you see here, not what is sent.
+      </span>
+      <div class="flex flex-wrap gap-x-4 gap-y-1 max-h-32 overflow-auto">
+        <label
+          v-for="header in focusResult.headers"
+          :key="header.name"
+          class="flex items-center gap-1 cursor-pointer font-mono"
+        >
+          <input
+            type="checkbox"
+            :checked="header.shown"
+            @change="toggleHeader(header)"
+          />
+          {{ header.name }}
+        </label>
+        <span v-if="focusResult.headers.length === 0">No headers.</span>
+      </div>
+    </div>
     <!-- Stacked boxes are only as tall as their text, for compact screenshots. -->
     <div
       v-if="selected"
@@ -119,10 +210,7 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
       :class="{ 'flex-col': layout === 'stacked' }"
     >
       <div
-        v-for="side in [
-          { title: 'You wrote', text: selected.before },
-          { title: 'Server received', text: selected.after },
-        ]"
+        v-for="side in sides"
         :key="side.title"
         class="min-w-0 min-h-0 flex flex-col gap-2 p-3 rounded bg-surface-raised"
         :class="{ 'flex-1': layout === 'side' }"
@@ -131,16 +219,14 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
         <strong>{{ side.title }}</strong>
         <pre
           class="min-h-0 overflow-auto font-mono text-body whitespace-pre-wrap break-all select-text"
-          >{{ side.text }}</pre>
-        <template v-if="side.title === 'You wrote'">
-          <div
-            v-for="(issue, i) in selected.issues"
+        ><span
+            v-for="(piece, i) in side.pieces"
             :key="i"
-            class="text-caption"
-          >
-            <i class="fas fa-circle-exclamation"></i> {{ issue.message }}
-          </div>
-        </template>
+            :class="{ 'text-fg-muted italic': piece.marker }"
+          >{{ piece.text }}</span></pre>
+        <div v-for="(issue, i) in side.issues" :key="i" class="text-caption">
+          <i class="fas fa-circle-exclamation"></i> {{ issue.message }}
+        </div>
       </div>
     </div>
   </div>

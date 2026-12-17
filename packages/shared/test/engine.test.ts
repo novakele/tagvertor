@@ -14,6 +14,8 @@ import { formatDate } from "../src/tags/dynamic";
 
 const run = (text: string, vars?: Record<string, string>) => {
   const r = convert(utf8Encode(text), { variables: memoryVariables(vars) });
+  expect(r.parts.map((p) => p.before).join("")).toBe(utf8Encode(text));
+  expect(r.parts.map((p) => p.after).join("")).toBe(r.output);
   return { ...r, output: utf8Decode(r.output) };
 };
 const out = (text: string, vars?: Record<string, string>) => {
@@ -212,7 +214,7 @@ describe("requests", () => {
   it("returns requests without tags byte for byte", () => {
     const raw = post("\x00\xff<@\x80");
     const r = convertRequest(raw, target);
-    expect(r).toEqual({ output: raw, converted: 0, issues: [] });
+    expect(r).toMatchObject({ output: raw, converted: 0, issues: [] });
   });
 });
 

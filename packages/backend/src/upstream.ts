@@ -5,24 +5,31 @@ import {
   bytesToBin,
   convertRequest,
   type SentRecord,
-  utf8Decode,
+  sentTexts,
 } from "shared";
 
 import type { BackendSDK } from "./types";
 import { liveStore, pendingWrites } from "./variables";
 
 const MAX_RECORDS = 100;
-const MAX_TEXT = 20_000;
+/** Characters kept in all records together. The oldest are dropped first. */
+const MAX_TOTAL = 10_000_000;
 const records: SentRecord[] = [];
 let nextId = 1;
 
 export const listSent = (): SentRecord[] => records;
 export const clearSent = () => void records.splice(0);
 
-const shorten = (bin: string) =>
-  utf8Decode(
-    bin.length > MAX_TEXT ? `${bin.slice(0, MAX_TEXT)}\n[truncated]` : bin,
-  );
+const sizeOf = (record: SentRecord) =>
+  record.before.length + record.after.length;
+
+function remember(record: SentRecord) {
+  records.unshift(record);
+  records.splice(MAX_RECORDS);
+  let total = records.reduce((sum, r) => sum + sizeOf(r), 0);
+  while (total > MAX_TOTAL && records.length > 1)
+    total -= sizeOf(records.pop() as SentRecord);
+}
 
 function hasMarker(bytes: Uint8Array): boolean {
   for (let i = bytes.indexOf(0x3c); i !== -1; i = bytes.indexOf(0x3c, i + 1)) {
@@ -52,13 +59,11 @@ export async function onUpstream(
     id: nextId++,
     time: Date.now(),
     host: request.getHost(),
-    before: shorten(raw),
-    after: shorten(result.output),
+    ...sentTexts(result.parts),
     converted: result.converted,
     issues: result.issues,
   };
-  records.unshift(record);
-  records.splice(MAX_RECORDS);
+  remember(record);
   sdk.api.send("tagvertor:sent", record);
 
   if (result.converted === 0) return undefined;

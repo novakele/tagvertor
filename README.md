@@ -78,9 +78,16 @@ Open **Tagvertor** in the sidebar, then **Setup** (1). Type a host (2) and click
 
 ![The Sent tab with the original and converted request side by side](docs/images/sent.png)
 
-**For a screenshot in a report:** click **Stacked**, next to **Clear**. The two requests are shown one above the other, at full width. Click **Side by side** to go back.
+### Take a screenshot for a report
 
-![The Sent tab with the original request above the converted one](docs/images/sent-stacked.png)
+Two switches at the top of the **Sent** tab help when a request is long:
+
+- **Stacked** shows the two requests one above the other, at full width.
+- **Focus** hides what your tags did not touch: other headers, other cookies, and long values such as `__VIEWSTATE`.
+
+![The Sent tab with Focus and Stacked turned on](docs/images/sent-focus.png)
+
+Focus always says how much it hid, and it hides the same parts on both sides. To show or hide a header yourself, click **Headers** and tick it. Caido remembers your choices for other requests. None of this changes what is sent.
 
 **For requests from your browser:** HTTP History and Intercept have the same Tagvertor view. Select a request that contains a tag, then turn the view on once in each page, with the same **+** button. It does not appear for requests without tags.
 

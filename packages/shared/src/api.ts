@@ -20,12 +20,22 @@ export type PreviewResult = {
 
 export type Variable = { name: string; value: string; persistent: boolean };
 
+/** Where a tag, or a corrected length, is in both texts of a `SentRecord`. */
+export type Span = {
+  from: number;
+  to: number;
+  outFrom: number;
+  outTo: number;
+  tag: boolean;
+};
+
 export type SentRecord = {
   id: number;
   time: number;
   host: string;
   before: string;
   after: string;
+  spans: Span[];
   converted: number;
   issues: TagIssue[];
 };

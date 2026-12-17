@@ -33,6 +33,7 @@ The build writes `dist/plugin_package.zip`.
 | `packages/frontend/src/setup.ts` | Manages the enabled hosts |
 | `packages/frontend/src/commands.ts` | Menus, shortcut, toolbar button |
 | `packages/frontend/src/replay.ts` | Reads the request open in Replay, including unsent edits |
+| `packages/shared/src/sent.ts`, `packages/frontend/src/focus.ts` | Sent tab: where the tags are in a sent request, and what Focus hides |
 | `packages/frontend/src/editor/` | Tag highlighting, hover preview, insertion |
 | `caido.config.ts` | Plugin ID, version, author, bundling |
 
@@ -44,6 +45,7 @@ The backend and frontend import the **built** `packages/shared/dist`. Run `pnpm 
 - Inner tags run first. Unknown, malformed or failing tags stay as typed and are reported as issues.
 - `Content-Length` is corrected only if it was right before conversion. A deliberately wrong one is kept, because request smuggling tests need it.
 - If the headers use `context_body`, `context_request` or `context_param`, the body is converted first, so signatures cover what is really sent.
+- `parts` pairs each piece of the input with its output. Use it to relate the two texts: searching the output can match what a tag produced.
 - Output is limited to 10 MiB (`MAX_OUTPUT`), and tags that take a count have limits too. Keep both: a request can contain any tag.
 
 ### Match Hackvertor

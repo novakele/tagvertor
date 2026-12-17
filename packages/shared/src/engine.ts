@@ -9,8 +9,15 @@ export type TagIssue = {
   message: string;
 };
 
+/**
+ * A piece of the input and what it became. Joined, the `before` sides give the
+ * input and the `after` sides give the output.
+ */
+export type Part = { before: Bin; after: Bin; tag: boolean };
+
 export type ConvertResult = {
   output: Bin;
+  parts: Part[];
   /** Number of tags that ran successfully. */
   converted: number;
   issues: TagIssue[];
@@ -108,8 +115,20 @@ export function convert(
     }
   };
 
-  return { output: render(parse(text)), converted, issues };
+  const parts = parse(text).map((node) => ({
+    before: sourceOf(node),
+    after: renderNode(node),
+    tag: node.kind === "tag",
+  }));
+  return { output: joinAfter(parts), parts, converted, issues };
 }
+
+const joinAfter = (parts: Part[]): Bin => parts.map((p) => p.after).join("");
+
+const sourceOf = (node: Node): string =>
+  node.kind === "text"
+    ? node.value
+    : node.open + node.children.map(sourceOf).join("") + node.close;
 
 const CONTEXT_TAG = /<@context_(?:body|request|param)\b/;
 
@@ -123,18 +142,54 @@ function splitRequest(raw: Bin): { head: Bin; body: Bin } {
  * Update Content-Length only if it was right before conversion. A deliberately
  * wrong or duplicated length (request smuggling tests) is left alone.
  */
-function fixContentLength(before: Bin, after: Bin): Bin {
+function fixContentLength(before: Bin, parts: Part[]): Part[] {
+  const after = joinAfter(parts);
   const old = splitRequest(before);
   const now = splitRequest(after);
-  if (old.body.length === now.body.length) return after;
+  if (old.body.length === now.body.length) return parts;
   const re = /(\r\ncontent-length:[ \t]*)(\d+)(?=[ \t]*\r\n)/gi;
   const found = [...now.head.matchAll(re)];
-  if (found.length !== 1 || Number(found[0]?.[2]) !== old.body.length) {
-    return after;
+  const [header] = found;
+  if (!header || found.length > 1 || Number(header[2]) !== old.body.length) {
+    return parts;
   }
-  return (
-    now.head.replace(re, (_, name: string) => name + now.body.length) + now.body
+  const from = header.index + (header[1] ?? "").length;
+  return replaceAfter(
+    parts,
+    from,
+    from + (header[2] ?? "").length,
+    String(now.body.length),
   );
+}
+
+/** Replace a range of the output, keeping track of what it was before. */
+function replaceAfter(
+  parts: Part[],
+  from: number,
+  to: number,
+  value: Bin,
+): Part[] {
+  let start = 0;
+  let replaced = false;
+  return parts.flatMap((part) => {
+    const at = start;
+    start += part.after.length;
+    if (start <= from || at >= to) return [part];
+    const a = Math.max(0, from - at);
+    const b = Math.min(part.after.length, to - at);
+    const next = replaced ? "" : value;
+    replaced = true;
+    if (part.tag) {
+      const after = part.after.slice(0, a) + next + part.after.slice(b);
+      return [{ ...part, after }];
+    }
+    const text = (s: Bin): Part => ({ before: s, after: s, tag: false });
+    return [
+      text(part.after.slice(0, a)),
+      { before: part.after.slice(a, b), after: next, tag: false },
+      text(part.after.slice(b)),
+    ];
+  });
 }
 
 export type RequestTarget = { host: string; port: number; tls: boolean };
@@ -158,8 +213,13 @@ export function convertRequest(
       ...options,
       request: { ...target, head, body: bodyResult.output },
     });
+    const parts = fixContentLength(raw, [
+      ...headResult.parts,
+      ...bodyResult.parts,
+    ]);
     return {
-      output: fixContentLength(raw, headResult.output + bodyResult.output),
+      output: joinAfter(parts),
+      parts,
       converted: headResult.converted + bodyResult.converted,
       issues: [...headResult.issues, ...bodyResult.issues],
     };
@@ -168,5 +228,6 @@ export function convertRequest(
     ...options,
     request: { ...target, head, body: "" },
   });
-  return { ...result, output: fixContentLength(raw, result.output) };
+  const parts = fixContentLength(raw, result.parts);
+  return { ...result, output: joinAfter(parts), parts };
 }
