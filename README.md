@@ -78,6 +78,10 @@ Open **Tagvertor** in the sidebar, then **Setup** (1). Type a host (2) and click
 
 ![The Sent tab with the original and converted request side by side](docs/images/sent.png)
 
+**For a screenshot in a report:** click **Stacked**, next to **Clear**. The two requests are shown one above the other, at full width. Click **Side by side** to go back.
+
+![The Sent tab with the original request above the converted one](docs/images/sent-stacked.png)
+
 **For requests from your browser:** HTTP History and Intercept have the same Tagvertor view. Select a request that contains a tag, then turn the view on once in each page, with the same **+** button. It does not appear for requests without tags.
 
 ![The Tagvertor view of a request in HTTP History](docs/images/history.png)

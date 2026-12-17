@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.4]
+
+- The Sent tab can show **You wrote** above **Server received**, which is easier to capture for a report. Click **Stacked**. Caido remembers your choice
+
 ## [0.1.3]
 
 Three fixes. Please update: the first one affects everybody.

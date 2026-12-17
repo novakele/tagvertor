@@ -25,6 +25,22 @@ onUnmounted(() => {
   cleared.stop();
 });
 
+const LAYOUTS = [
+  { id: "side", label: "Side by side", icon: "fas fa-table-columns" },
+  { id: "stacked", label: "Stacked", icon: "fas fa-bars" },
+] as const;
+type Layout = (typeof LAYOUTS)[number]["id"];
+
+/** Caido keeps this between visits and restarts. */
+const stored = sdk.storage.get() as { sentLayout?: Layout } | undefined;
+const layout = ref<Layout>(
+  stored?.sentLayout === "stacked" ? "stacked" : "side",
+);
+const setLayout = async (next: Layout) => {
+  layout.value = next;
+  await sdk.storage.set({ sentLayout: next });
+};
+
 const clear = async () => {
   await sdk.backend.clearSent();
   records.value = [];
@@ -34,12 +50,33 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
 
 <template>
   <div class="flex flex-col gap-3 h-full min-h-0">
-    <div class="max-h-2/5 p-3 rounded bg-surface-raised flex flex-col gap-2">
-      <div class="flex items-center">
+    <div
+      class="p-3 rounded bg-surface-raised flex flex-col gap-2 shrink-0"
+      :class="layout === 'stacked' ? 'max-h-28' : 'max-h-2/5'"
+    >
+      <div class="flex items-center gap-3">
         <span class="flex-1 text-fg-muted">
           The last 100 requests that contained tags, exactly as they left Caido.
           Kept until you switch projects or restart Caido.
         </span>
+        <div class="flex shrink-0 gap-1" role="group" aria-label="Layout">
+          <button
+            v-for="option in LAYOUTS"
+            :key="option.id"
+            type="button"
+            class="px-2 py-1 rounded cursor-pointer"
+            :class="
+              layout === option.id
+                ? 'bg-surface-selected text-fg-secondary'
+                : 'hover:bg-surface-hover'
+            "
+            :aria-pressed="layout === option.id"
+            :data-testid="`layout-${option.id}`"
+            @click="setLayout(option.id)"
+          >
+            <i :class="option.icon"></i> {{ option.label }}
+          </button>
+        </div>
         <Button
           label="Clear"
           size="small"
@@ -75,18 +112,25 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
         </p>
       </div>
     </div>
-    <div v-if="selected" class="flex-1 min-h-0 flex gap-3">
+    <!-- Stacked boxes are only as tall as their text, for compact screenshots. -->
+    <div
+      v-if="selected"
+      class="flex-1 min-h-0 flex gap-3"
+      :class="{ 'flex-col': layout === 'stacked' }"
+    >
       <div
         v-for="side in [
           { title: 'You wrote', text: selected.before },
           { title: 'Server received', text: selected.after },
         ]"
         :key="side.title"
-        class="flex-1 min-w-0 flex flex-col gap-2 p-3 rounded bg-surface-raised"
+        class="min-w-0 min-h-0 flex flex-col gap-2 p-3 rounded bg-surface-raised"
+        :class="{ 'flex-1': layout === 'side' }"
+        :data-testid="`sent-${side.title}`"
       >
         <strong>{{ side.title }}</strong>
         <pre
-          class="flex-1 min-h-0 overflow-auto font-mono text-body whitespace-pre-wrap break-all select-text"
+          class="min-h-0 overflow-auto font-mono text-body whitespace-pre-wrap break-all select-text"
           >{{ side.text }}</pre>
         <template v-if="side.title === 'You wrote'">
           <div
