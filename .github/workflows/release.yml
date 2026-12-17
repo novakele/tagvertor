@@ -1,9 +1,11 @@
-# Publishes the version in caido.config.ts, signed for the Caido store.
+# Publishes a signed release for the Caido store when a version tag such as
+# 0.1.1 arrives. Create tags on Forgejo: the mirror removes tags made on GitHub.
 # Needs the PRIVATE_KEY secret and "Immutable releases" turned on in the settings.
 name: Release
 
 on:
-  workflow_dispatch:
+  push:
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
 
 jobs:
   validate:
@@ -11,7 +13,6 @@ jobs:
 
   release:
     needs: validate
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -34,11 +35,13 @@ jobs:
           openssl pkeyutl -sign -inkey "$RUNNER_TEMP/key.pem" -rawin -in plugin_package.zip -out plugin_package.zip.sig
           rm "$RUNNER_TEMP/key.pem"
 
-      - name: Read version and changelog
-        id: meta
+      - name: Check version and read changelog
         run: |
           VERSION=$(unzip -p dist/plugin_package.zip manifest.json | jq -r .version)
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ "$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match version $VERSION in caido.config.ts."
+            exit 1
+          fi
           awk -v heading="## [$VERSION]" '
             index($0, heading) == 1 { found = 1; next }
             found && /^## \[/ { exit }
@@ -52,8 +55,7 @@ jobs:
       - name: Create release
         uses: caido/action-release@v1
         with:
-          tag: ${{ steps.meta.outputs.version }}
-          commit: ${{ github.sha }}
+          tag: ${{ github.ref_name }}
           bodyFile: release-notes.md
           artifacts: "dist/plugin_package.zip,dist/plugin_package.zip.sig"
           immutableCreate: true

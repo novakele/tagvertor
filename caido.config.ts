@@ -12,7 +12,7 @@ export default defineConfig({
   version: "0.1.1",
   author: {
     name: "Réparation Langlois",
-    url: "https://git.breakme.ca/reparationlanglois/tagvertor",
+    url: "https://github.com/novakele/tagvertor",
   },
   plugins: [
     {

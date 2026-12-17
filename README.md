@@ -16,7 +16,7 @@
 
 You need Caido. Tagvertor was tested on version 0.60.1.
 
-1. Download `tagvertor-<version>.zip` from the [Releases page](https://git.breakme.ca/reparationlanglois/tagvertor/releases). **Do not unzip it.**
+1. Download `plugin_package.zip` from the [latest release](https://github.com/novakele/tagvertor/releases/latest). **Do not unzip it.**
 2. In Caido, open **Plugins** in the left sidebar (1), then click **Install Package** (2) and choose the zip.
 
    ![The Plugins page, with the sidebar entry and the Install Package button marked](docs/images/install.png)
@@ -184,7 +184,7 @@ Not included yet:
 You need Node 22 or later and pnpm 10.20.0. With [mise](https://mise.jdx.dev), `mise install` gets both.
 
 ```bash
-git clone https://git.breakme.ca/reparationlanglois/tagvertor.git
+git clone https://github.com/novakele/tagvertor.git
 cd tagvertor
 pnpm install
 pnpm build
@@ -199,7 +199,7 @@ Install `dist/tagvertor-<version>.zip` as described in [Install](#install).
 | `pnpm watch` | Rebuild on change, for Caido's DevTools plugin |
 | `pnpm docs:tags` | Regenerate `docs/TAGS.md` |
 
-The conversion engine is in `packages/shared`, the part that rewrites requests is in `packages/backend`, and the interface is in `packages/frontend`. On GitHub, the **Release** workflow builds, signs and publishes the version set in `caido.config.ts`.
+The conversion engine is in `packages/shared`, the part that rewrites requests is in `packages/backend`, and the interface is in `packages/frontend`. To release, set the version in `caido.config.ts` and `package.json`, add it to `CHANGELOG.md`, then push a tag with the same number, such as `0.1.1`. GitHub builds, signs and publishes it.
 
 ## Credits
 
