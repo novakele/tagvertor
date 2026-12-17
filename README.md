@@ -80,10 +80,11 @@ Open **Tagvertor** in the sidebar, then **Setup** (1). Type a host (2) and click
 
 ### Take a screenshot for a report
 
-Two switches at the top of the **Sent** tab help when a request is long:
+Three settings at the top of the **Sent** tab help when a request is long:
 
 - **Stacked** shows the two requests one above the other, at full width.
 - **Focus** hides what your tags did not touch: other headers, other cookies, and long values such as `__VIEWSTATE`.
+- **Columns** wraps the text after that many characters, 120 at first. The size of the text does not change, and copied text gets no extra line breaks. Empty the field to use the full width. In a narrow window, lines wrap earlier.
 
 ![The Sent tab with Focus and Stacked turned on](docs/images/sent-focus.png)
 

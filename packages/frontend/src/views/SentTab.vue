@@ -37,6 +37,8 @@ type Stored = {
   sentLayout?: Layout;
   sentFocus?: boolean;
   sentHeaders?: HeaderChoices;
+  /** 0 means the full width. */
+  sentColumns?: number;
 };
 const stored = sdk.storage.get() as Stored | undefined;
 const layout = ref<Layout>(
@@ -45,11 +47,23 @@ const layout = ref<Layout>(
 const focused = ref(stored?.sentFocus === true);
 const choices = ref<HeaderChoices>({ ...stored?.sentHeaders });
 const choosing = ref(false);
-watch([layout, focused, choices], () =>
+const columns = ref(stored?.sentColumns ?? 120);
+const setColumns = (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  const typed = Math.round(Number(input.value));
+  columns.value = typed > 0 ? Math.min(Math.max(typed, 20), 1000) : 0;
+  input.value = columns.value === 0 ? "" : String(columns.value);
+};
+/** Half a column more, so that rounding never wraps one character early. */
+const textWidth = computed(() =>
+  columns.value === 0 ? "100%" : `${columns.value + 0.5}ch`,
+);
+watch([layout, focused, choices, columns], () =>
   sdk.storage.set({
     sentLayout: layout.value,
     sentFocus: focused.value,
     sentHeaders: { ...choices.value },
+    sentColumns: columns.value,
   }),
 );
 
@@ -92,7 +106,10 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
       :class="layout === 'stacked' ? 'max-h-28' : 'max-h-2/5'"
     >
       <div class="flex items-center gap-3">
-        <span class="flex-1 text-fg-muted">
+        <span
+          class="flex-1 min-w-0 truncate text-fg-muted"
+          title="The last 100 requests with tags, until you switch projects or restart."
+        >
           The last 100 requests with tags, until you switch projects or restart.
         </span>
         <button
@@ -125,6 +142,22 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
         >
           <i class="fas fa-filter"></i> Focus
         </button>
+        <label
+          class="flex items-center gap-1 shrink-0"
+          title="Wrap the text after this many characters. Empty: full width"
+        >
+          Columns
+          <input
+            type="number"
+            min="20"
+            max="1000"
+            placeholder="full"
+            class="w-16 px-2 py-1 rounded bg-surface-subtle border border-line-subtle"
+            :value="columns === 0 ? '' : columns"
+            data-testid="columns"
+            @change="setColumns"
+          />
+        </label>
         <div class="flex shrink-0 gap-1" role="group" aria-label="Layout">
           <button
             v-for="option in LAYOUTS"
@@ -213,12 +246,16 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
         v-for="side in sides"
         :key="side.title"
         class="min-w-0 min-h-0 flex flex-col gap-2 p-3 rounded bg-surface-raised"
-        :class="{ 'flex-1': layout === 'side' }"
+        :class="{
+          'flex-1': layout === 'side',
+          'self-start max-w-full': layout === 'stacked' && columns > 0,
+        }"
         :data-testid="`sent-${side.title}`"
       >
         <strong>{{ side.title }}</strong>
         <pre
-          class="min-h-0 overflow-auto font-mono text-body whitespace-pre-wrap break-all select-text"
+          class="max-w-full min-h-0 overflow-auto font-mono text-body whitespace-pre-wrap break-all select-text"
+          :style="{ width: textWidth }"
         ><span
             v-for="(piece, i) in side.pieces"
             :key="i"

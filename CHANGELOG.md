@@ -6,6 +6,7 @@ Made for taking screenshots of the Sent tab.
 
 - **Focus** hides the headers, cookies and long values that your tags did not touch, and says how much it hid. Click **Headers** to choose which ones to show
 - The Sent tab can show **You wrote** above **Server received**, which is easier to capture for a report. Click **Stacked**. Caido remembers your choice
+- **Columns** wraps the text at 120 characters, or any number you choose
 - Requests are cut after 200,000 bytes in the Sent tab instead of 20,000, so a payload behind a large `__VIEWSTATE` is visible
 
 ## [0.1.3]
