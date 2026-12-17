@@ -16,7 +16,7 @@
 
 You need Caido. Tagvertor was tested on version 0.60.1.
 
-1. Download `plugin_package.zip` from the [latest release](https://github.com/novakele/tagvertor/releases/latest). **Do not unzip it.**
+1. [Download `plugin_package.zip`](https://github.com/novakele/tagvertor/releases/latest/download/plugin_package.zip), always the latest version ([what's new](https://github.com/novakele/tagvertor/releases/latest)). **Do not unzip it.**
 2. In Caido, open **Plugins** in the left sidebar (1), then click **Install Package** (2) and choose the zip.
 
    ![The Plugins page, with the sidebar entry and the Install Package button marked](docs/images/install.png)
