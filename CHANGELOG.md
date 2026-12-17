@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- **Line numbers** in the Sent tab and its screenshots. With Focus, the numbers jump over hidden lines, so readers see that something was left out
+- Screenshots always show **You wrote** before **Server received**. They could be drawn the other way around
+
 ## [0.1.4]
 
 Made for putting requests from the Sent tab in a report.

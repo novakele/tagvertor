@@ -11,7 +11,7 @@ import {
 } from "vue";
 
 import ScreenshotDialog from "@/components/ScreenshotDialog.vue";
-import { focus, type HeaderChoice, type HeaderChoices } from "@/focus";
+import { focus, type HeaderChoice, type HeaderChoices, toRows } from "@/focus";
 import { useSDK } from "@/plugins/sdk";
 import { capture } from "@/screenshot";
 
@@ -48,6 +48,7 @@ type Stored = {
   sentHeaders?: HeaderChoices;
   /** 0 means the full width. */
   sentColumns?: number;
+  sentNumbers?: boolean;
   shotFrame?: boolean;
 };
 const stored = sdk.storage.get() as Stored | undefined;
@@ -58,6 +59,7 @@ const focused = ref(stored?.sentFocus === true);
 const choices = ref<HeaderChoices>({ ...stored?.sentHeaders });
 const choosing = ref(false);
 const columns = ref(stored?.sentColumns ?? 120);
+const numbers = ref(stored?.sentNumbers !== false);
 const setColumns = (event: Event) => {
   const input = event.target as HTMLInputElement;
   const typed = Math.round(Number(input.value));
@@ -81,10 +83,12 @@ const scrollbar = (() => {
  */
 const textStyle = computed(() => {
   // A percentage here would be ignored when the box's width is worked out.
+  // Line numbers and the gap after them (gap-3) come on top of the columns.
+  const gutter = numbers.value ? ` + ${gutterWidth.value}ch + 0.75rem` : "";
   const limit =
     columns.value === 0
       ? undefined
-      : `calc(${columns.value + 0.5}ch + ${scrollbar}px)`;
+      : `calc(${columns.value + 0.5}ch${gutter} + ${scrollbar}px)`;
   return layout.value === "side"
     ? { width: "fit-content", maxWidth: limit, scrollbarGutter: "stable" }
     : { width: limit ?? "100%", scrollbarGutter: "stable" };
@@ -102,7 +106,14 @@ const screenshot = () => {
         component: ScreenshotDialog,
         props: {
           sdk,
-          snapshot: capture(panes.value),
+          // Vue does not keep refs from a v-for in list order: use the page order.
+          snapshot: capture(
+            [...panes.value].sort((a, b) =>
+              a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+                ? -1
+                : 1,
+            ),
+          ),
           name: `tagvertor-${record.host.replace(/[^\w.-]/g, "_")}-${time}`,
           frame: shotFrame.value,
         },
@@ -117,12 +128,13 @@ const screenshot = () => {
   }
 };
 
-watch([layout, focused, choices, columns, shotFrame], () =>
+watch([layout, focused, choices, columns, numbers, shotFrame], () =>
   sdk.storage.set({
     sentLayout: layout.value,
     sentFocus: focused.value,
     sentHeaders: { ...choices.value },
     sentColumns: columns.value,
+    sentNumbers: numbers.value,
     shotFrame: shotFrame.value,
   }),
 );
@@ -147,10 +159,18 @@ const sides = computed(() => {
     after: [{ text: record.after, marker: false }],
   };
   return [
-    { title: "You wrote", pieces: before, issues: record.issues },
-    { title: "Server received", pieces: after, issues: [] },
+    { title: "You wrote", rows: toRows(before), issues: record.issues },
+    { title: "Server received", rows: toRows(after), issues: [] },
   ];
 });
+/** One width for both sides, so their text starts at the same place. */
+const gutterWidth = computed(() => {
+  const all = sides.value.flatMap((side) =>
+    side.rows.map((r) => r.number ?? 0),
+  );
+  return String(Math.max(1, ...all)).length;
+});
+const gutterStyle = computed(() => ({ width: `${gutterWidth.value}ch` }));
 
 const clear = async () => {
   await sdk.backend.clearSent();
@@ -201,6 +221,21 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
           @click="focused = !focused"
         >
           <i class="fas fa-filter"></i> Focus
+        </button>
+        <button
+          type="button"
+          class="px-2 py-1 rounded cursor-pointer shrink-0"
+          :class="
+            numbers
+              ? 'bg-surface-selected text-fg-secondary'
+              : 'hover:bg-surface-hover'
+          "
+          :aria-pressed="numbers"
+          title="Number the lines. With Focus, the numbers jump over hidden lines"
+          data-testid="numbers"
+          @click="numbers = !numbers"
+        >
+          <i class="fas fa-list-ol"></i> Line numbers
         </button>
         <label
           class="flex items-center gap-1 shrink-0"
@@ -333,10 +368,18 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
           class="max-w-full min-h-0 overflow-auto font-mono text-body whitespace-pre-wrap break-all select-text"
           :style="textStyle"
         ><span
-            v-for="(piece, i) in side.pieces"
-            :key="i"
-            :class="{ 'text-fg-muted italic': piece.marker }"
-          >{{ piece.text }}</span></pre>
+            v-for="(row, r) in side.rows"
+            :key="r"
+            class="flex gap-3"
+          ><span
+              v-if="numbers"
+              class="shrink-0 text-right text-fg-muted select-none"
+              :style="gutterStyle"
+            >{{ row.number ?? "" }}</span><span class="flex-1 min-w-0"><span
+                v-for="(piece, i) in row.pieces"
+                :key="i"
+                :class="{ 'text-fg-muted italic': piece.marker }"
+              >{{ piece.text }}</span><template v-if="row.pieces.length === 0">&#32;</template></span></span></pre>
         <div v-for="(issue, i) in side.issues" :key="i" class="text-caption">
           <i class="fas fa-circle-exclamation"></i> {{ issue.message }}
         </div>

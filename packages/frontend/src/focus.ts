@@ -1,7 +1,15 @@
 import type { SentRecord, Span } from "shared";
 
 /** A piece of text to show. Markers say what was left out. */
-export type Piece = { text: string; marker: boolean };
+export type Piece = {
+  text: string;
+  marker: boolean;
+  /** Line breaks of the original it stands for, when they differ from its own. */
+  lines?: number;
+};
+const breaks = (text: string) => (text.match(/\n/g) ?? []).length;
+const natural = (p: Piece) =>
+  p.lines === undefined || p.lines === breaks(p.text);
 export type HeaderChoice = { name: string; shown: boolean; automatic: boolean };
 /** The user's own choices, by lowercase header name. */
 export type HeaderChoices = Record<string, boolean>;
@@ -134,16 +142,53 @@ function toAfter(spans: Span[], at: number): number {
 function pieces(text: string, cuts: Cut[]): Piece[] {
   const result: Piece[] = [];
   let at = 0;
-  const add = (piece: string, marker: boolean) => {
-    if (piece !== "") result.push({ text: piece, marker });
+  const add = (piece: string, marker: boolean, lines?: number) => {
+    if (piece === "" && (lines ?? 0) === 0) return;
+    result.push(
+      lines === undefined || lines === breaks(piece)
+        ? { text: piece, marker }
+        : { text: piece, marker, lines },
+    );
   };
   for (const c of cuts) {
     // A request that was cut at the size limit can end before this point.
     if (c.from >= text.length) break;
     add(text.slice(at, c.from), false);
-    add(c.marker, true);
+    // Hidden lines still count, so the line numbers after them jump.
+    add(c.marker, true, breaks(text.slice(c.from, c.to)));
     at = c.to;
   }
   add(text.slice(at), false);
   return result;
+}
+
+/** A line as shown, with its number in the original if it has one. */
+export type Row = { number?: number; pieces: Piece[] };
+
+/**
+ * Split the pieces into lines. A line takes the number it has in the
+ * original, so hidden lines show as a jump. A line that only holds a marker
+ * has no number.
+ */
+export function toRows(pieces: Piece[]): Row[] {
+  const rows: Row[] = [];
+  let row: Row = { pieces: [] };
+  let line = 1;
+  for (const piece of pieces) {
+    const own = natural(piece);
+    for (const part of piece.text.split(/(?<=\n)/)) {
+      if (part === "") continue;
+      const text = part.replace(/\r?\n$/, "");
+      if (own && !piece.marker && row.number === undefined) row.number = line;
+      if (text !== "") row.pieces.push({ text, marker: piece.marker });
+      if (part.endsWith("\n")) {
+        if (own) line++;
+        rows.push(row);
+        row = { pieces: [] };
+      }
+    }
+    if (!own) line += piece.lines ?? 0;
+  }
+  if (row.pieces.length > 0 || row.number !== undefined) rows.push(row);
+  return rows;
 }

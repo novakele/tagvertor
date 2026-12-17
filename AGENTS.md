@@ -33,7 +33,7 @@ The build writes `dist/plugin_package.zip`.
 | `packages/frontend/src/setup.ts` | Manages the enabled hosts |
 | `packages/frontend/src/commands.ts` | Menus, shortcut, toolbar button |
 | `packages/frontend/src/replay.ts` | Reads the request open in Replay, including unsent edits |
-| `packages/shared/src/sent.ts`, `packages/frontend/src/focus.ts` | Sent tab: where the tags are in a sent request, and what Focus hides |
+| `packages/shared/src/sent.ts`, `packages/frontend/src/focus.ts` | Sent tab: where the tags are in a sent request, and what Focus hides. A marker piece carries the line breaks it hides (`lines`), so `toRows()` numbers lines as in the request |
 | `packages/frontend/src/screenshot.ts` | Draws the Sent tab as an image, from the position of the text on screen |
 | `packages/frontend/src/editor/` | Tag highlighting, hover preview, insertion |
 | `caido.config.ts` | Plugin ID, version, author, bundling |

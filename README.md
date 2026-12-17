@@ -84,6 +84,7 @@ Open **Tagvertor** in the sidebar, then **Setup** (1). Type a host (2) and click
 2. Make it fit, with the settings at the top:
    - **Stacked** shows the two requests one above the other, at full width.
    - **Focus** hides what your tags did not touch: other headers, other cookies, and long values such as `__VIEWSTATE`. It says how much it hid. To show or hide a header yourself, click **Headers** and tick it.
+   - **Line numbers** numbers each line as in the request. With Focus, the numbers jump over the hidden lines, so readers can see that something was left out. On at first.
    - **Columns** wraps the text after that many characters, 120 at first. The size of the text does not change. Empty the field to use the full width. In a narrow window, lines wrap earlier.
 
    ![The Sent tab with Focus and Stacked turned on](docs/images/sent-focus.png)

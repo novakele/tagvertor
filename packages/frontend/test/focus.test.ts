@@ -1,7 +1,7 @@
 import { convertRequest, MAX_SENT_TEXT, sentTexts, utf8Decode, utf8Encode } from "shared";
 import { expect, it } from "vitest";
 
-import { focus, type HeaderChoices, type Piece } from "../src/focus";
+import { focus, type HeaderChoices, type Piece, toRows } from "../src/focus";
 
 const target = { host: "shop.test", port: 443, tls: true };
 const join = (pieces: Piece[]) => pieces.map((p) => p.text).join("");
@@ -81,4 +81,29 @@ it("works without a body, headers or tags", () => {
   expect(run("GET / HTTP/1.1").before).toBe("GET / HTTP/1.1");
   expect(run("").after).toBe("");
   expect(run(request(["GET / HTTP/1.1", "A: 1", "B: 2"])).after).toBe(request(["GET / HTTP/1.1", "[2 headers hidden]"]));
+});
+
+const numbered = (pieces: Piece[]) =>
+  toRows(pieces).map((r) => `${r.number ?? "-"} ${r.pieces.map((p) => p.text).join("")}`);
+it("numbers lines as in the original, jumping over hidden ones", () => {
+  const { parts } = convertRequest(utf8Encode(asp), target);
+  const result = focus(sentTexts(parts));
+  const rows = numbered(result.before);
+  expect(rows.slice(0, 5)).toEqual([
+    "1 POST /account/login.aspx HTTP/1.1",
+    "2 Host: shop.test",
+    "4 Cookie: ASP.NET_SessionId=<@hex>s1</@hex>; [3 cookies hidden]",
+    "- [3 headers hidden]",
+    "7 ",
+  ]);
+  expect(rows[5]).toMatch(/^8 __VIEWSTATE=/);
+  expect(numbered(result.after).map((r) => r.split(" ")[0])).toEqual(["1", "2", "4", "-", "7", "8"]);
+});
+it("numbers every line without Focus", () => {
+  expect(numbered([{ text: "a\r\nb\r\n\r\nc", marker: false }])).toEqual(["1 a", "2 b", "3 ", "4 c"]);
+});
+it("counts lines hidden in the middle of the headers", () => {
+  const raw = request(["GET / HTTP/1.1", "Host: shop.test", "A: 1", "B: <@hex>x</@hex>", "C: 2"]);
+  const rows = numbered(focus(sentTexts(convertRequest(utf8Encode(raw), target).parts)).before);
+  expect(rows).toEqual(["1 GET / HTTP/1.1", "2 Host: shop.test", "4 B: <@hex>x</@hex>", "- [2 headers hidden]", "6 "]);
 });
