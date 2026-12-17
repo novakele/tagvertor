@@ -74,14 +74,20 @@ const scrollbar = (() => {
   probe.remove();
   return width;
 })();
-/** Half a column more, so that rounding never wraps one character early. */
-const textStyle = computed(() => ({
-  width:
+/**
+ * Half a column more, so that rounding never wraps one character early.
+ * Stacked boxes keep one width, so screenshots match. Side by side, each box
+ * is only as wide as its longest line, so the two requests stay close.
+ */
+const textStyle = computed(() => {
+  const limit =
     columns.value === 0
       ? "100%"
-      : `calc(${columns.value + 0.5}ch + ${scrollbar}px)`,
-  scrollbarGutter: "stable",
-}));
+      : `min(calc(${columns.value + 0.5}ch + ${scrollbar}px), 100%)`;
+  return layout.value === "side"
+    ? { width: "fit-content", maxWidth: limit, scrollbarGutter: "stable" }
+    : { width: limit, scrollbarGutter: "stable" };
+});
 
 const shotFrame = ref(stored?.shotFrame !== false);
 const panes = useTemplateRef<HTMLElement[]>("panes");
@@ -316,7 +322,7 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
         ref="panes"
         class="min-w-0 min-h-0 flex flex-col gap-2 p-3 rounded bg-surface-raised"
         :class="{
-          'flex-1': layout === 'side',
+          shrink: layout === 'side',
           'self-start max-w-full': layout === 'stacked' && columns > 0,
         }"
         :data-testid="`sent-${side.title}`"
