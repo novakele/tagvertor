@@ -80,15 +80,26 @@ Open **Tagvertor** in the sidebar, then **Setup** (1). Type a host (2) and click
 
 ### Take a screenshot for a report
 
-Three settings at the top of the **Sent** tab help when a request is long:
+1. In the **Sent** tab, click the request.
+2. Make it fit, with the settings at the top:
+   - **Stacked** shows the two requests one above the other, at full width.
+   - **Focus** hides what your tags did not touch: other headers, other cookies, and long values such as `__VIEWSTATE`. It says how much it hid. To show or hide a header yourself, click **Headers** and tick it.
+   - **Columns** wraps the text after that many characters, 120 at first. The size of the text does not change. Empty the field to use the full width. In a narrow window, lines wrap earlier.
 
-- **Stacked** shows the two requests one above the other, at full width.
-- **Focus** hides what your tags did not touch: other headers, other cookies, and long values such as `__VIEWSTATE`.
-- **Columns** wraps the text after that many characters, 120 at first. The size of the text does not change, and copied text gets no extra line breaks. Empty the field to use the full width. In a narrow window, lines wrap earlier.
+   ![The Sent tab with Focus and Stacked turned on](docs/images/sent-focus.png)
 
-![The Sent tab with Focus and Stacked turned on](docs/images/sent-focus.png)
+3. Click **Screenshot**, then **Copy** or **Save**.
 
-Focus always says how much it hid, and it hides the same parts on both sides. To show or hide a header yourself, click **Headers** and tick it. Caido remembers your choices for other requests. None of this changes what is sent.
+   ![The Screenshot window with a preview of the image](docs/images/screenshot.png)
+
+The image shows both requests as they are on screen, plus any text you would have to scroll to see. It starts in Caido's colours. **Light, for printing** gives dark text on white, and **Frame** removes the window around the requests if your report has its own. Everything is made inside Caido: nothing is uploaded.
+
+**Copy** is greyed out if Caido is not opened on `localhost` or over HTTPS, because browsers do not allow it. Use **Save** instead.
+
+> [!WARNING]
+> The image also shows the tokens and client data in the request. Check it before you share it.
+
+Caido remembers these settings for other requests. None of them changes what is sent.
 
 **For requests from your browser:** HTTP History and Intercept have the same Tagvertor view. Select a request that contains a tag, then turn the view on once in each page, with the same **+** button. It does not appear for requests without tags.
 
@@ -201,7 +212,7 @@ For a form (POST), messages are usually not compressed: use `<@urlencode><@base6
 | `Content-Length` is wrong | Tagvertor corrects it only if it was right before conversion, so request smuggling tests keep their wrong length. Caido has its own setting for this in Replay's gear menu. |
 | You need AES output as hex or raw bytes | `aes_encrypt` prints Base64. For raw bytes, put it inside `d_base64`. For hex, put that inside `hex`. |
 
-**To update:** install the new zip the same way. If **Install Package** is greyed out, uninstall Tagvertor first. Uninstalling removes your enabled hosts, so add them again, and write down your variables before you do it.
+**To update:** install the new zip the same way. If **Install Package** is greyed out, uninstall Tagvertor first. If you still see the old version, reload the page with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>. Uninstalling removes your enabled hosts, so add them again, and write down your variables before you do it.
 
 ## Compared with Hackvertor
 

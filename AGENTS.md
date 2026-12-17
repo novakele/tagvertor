@@ -34,6 +34,7 @@ The build writes `dist/plugin_package.zip`.
 | `packages/frontend/src/commands.ts` | Menus, shortcut, toolbar button |
 | `packages/frontend/src/replay.ts` | Reads the request open in Replay, including unsent edits |
 | `packages/shared/src/sent.ts`, `packages/frontend/src/focus.ts` | Sent tab: where the tags are in a sent request, and what Focus hides |
+| `packages/frontend/src/screenshot.ts` | Draws the Sent tab as an image, from the position of the text on screen |
 | `packages/frontend/src/editor/` | Tag highlighting, hover preview, insertion |
 | `caido.config.ts` | Plugin ID, version, author, bundling |
 
@@ -80,6 +81,8 @@ Seen on Caido 0.60.1 with SDK 0.57. Check again after upgrades.
 - Caido calls function props passed to dialogs. Pass callbacks through `events` in `showDialog`, with `defineEmits` in the component.
 - `sdk.automate.addRequestEditorExtension` had no effect, so tags are not highlighted in Automate.
 - Backend code runs in QuickJS, not Node. `crypto.subtle` is missing in the frontend over plain HTTP, so hashing and AES use the bundled noble libraries.
+- The page only offers the colours of the scheme in use. `definitionOf` in `screenshot.ts` finds the others in Caido's style sheet. After a Caido upgrade, check both colours of the Screenshot window.
+- Copying an image needs a secure page: `localhost`, HTTPS or the desktop app, not plain HTTP.
 - The Sent log must be cleared on project change. Variables are shared by all projects on purpose, and the interface says so.
 
 ## Frontend style

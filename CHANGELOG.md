@@ -2,8 +2,9 @@
 
 ## [0.1.4]
 
-Made for taking screenshots of the Sent tab.
+Made for putting requests from the Sent tab in a report.
 
+- **Screenshot** makes an image of the two requests, with or without a window frame, in dark or light colours. Light saves ink when printing
 - **Focus** hides the headers, cookies and long values that your tags did not touch, and says how much it hid. Click **Headers** to choose which ones to show
 - The Sent tab can show **You wrote** above **Server received**, which is easier to capture for a report. Click **Stacked**. Caido remembers your choice
 - **Columns** wraps the text at 120 characters, or any number you choose

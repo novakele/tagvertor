@@ -1,10 +1,19 @@
 <script setup lang="ts">
 import Button from "primevue/button";
 import type { SentRecord } from "shared";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  ref,
+  useTemplateRef,
+  watch,
+} from "vue";
 
+import ScreenshotDialog from "@/components/ScreenshotDialog.vue";
 import { focus, type HeaderChoice, type HeaderChoices } from "@/focus";
 import { useSDK } from "@/plugins/sdk";
+import { capture } from "@/screenshot";
 
 const sdk = useSDK();
 const records = ref<SentRecord[]>([]);
@@ -39,6 +48,7 @@ type Stored = {
   sentHeaders?: HeaderChoices;
   /** 0 means the full width. */
   sentColumns?: number;
+  shotFrame?: boolean;
 };
 const stored = sdk.storage.get() as Stored | undefined;
 const layout = ref<Layout>(
@@ -54,16 +64,59 @@ const setColumns = (event: Event) => {
   columns.value = typed > 0 ? Math.min(Math.max(typed, 20), 1000) : 0;
   input.value = columns.value === 0 ? "" : String(columns.value);
 };
+/** A scrollbar takes room from the text, so its width is always added. */
+const scrollbar = (() => {
+  const probe = document.createElement("div");
+  probe.style.overflow = "scroll";
+  probe.style.position = "absolute";
+  document.body.append(probe);
+  const width = probe.offsetWidth - probe.clientWidth;
+  probe.remove();
+  return width;
+})();
 /** Half a column more, so that rounding never wraps one character early. */
-const textWidth = computed(() =>
-  columns.value === 0 ? "100%" : `${columns.value + 0.5}ch`,
-);
-watch([layout, focused, choices, columns], () =>
+const textStyle = computed(() => ({
+  width:
+    columns.value === 0
+      ? "100%"
+      : `calc(${columns.value + 0.5}ch + ${scrollbar}px)`,
+  scrollbarGutter: "stable",
+}));
+
+const shotFrame = ref(stored?.shotFrame !== false);
+const panes = useTemplateRef<HTMLElement[]>("panes");
+const screenshot = () => {
+  const record = selected.value;
+  if (!record || !panes.value) return;
+  try {
+    const time = new Date(record.time).toLocaleString("sv").replace(/\D/g, "-");
+    sdk.window.showDialog(
+      {
+        component: ScreenshotDialog,
+        props: {
+          sdk,
+          snapshot: capture(panes.value),
+          name: `tagvertor-${record.host.replace(/[^\w.-]/g, "_")}-${time}`,
+          frame: shotFrame.value,
+        },
+        events: { frame: (frame) => (shotFrame.value = frame === true) },
+      },
+      { title: "Screenshot", modal: true },
+    );
+  } catch (err) {
+    sdk.window.showToast(err instanceof Error ? err.message : String(err), {
+      variant: "warning",
+    });
+  }
+};
+
+watch([layout, focused, choices, columns, shotFrame], () =>
   sdk.storage.set({
     sentLayout: layout.value,
     sentFocus: focused.value,
     sentHeaders: { ...choices.value },
     sentColumns: columns.value,
+    shotFrame: shotFrame.value,
   }),
 );
 
@@ -103,9 +156,9 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
   <div class="flex flex-col gap-3 h-full min-h-0">
     <div
       class="p-3 rounded bg-surface-raised flex flex-col gap-2 shrink-0"
-      :class="layout === 'stacked' ? 'max-h-28' : 'max-h-2/5'"
+      :class="{ 'max-h-2/5': layout === 'side' }"
     >
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
         <span
           class="flex-1 min-w-0 truncate text-fg-muted"
           title="The last 100 requests with tags, until you switch projects or restart."
@@ -177,14 +230,29 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
           </button>
         </div>
         <Button
+          label="Screenshot"
+          icon="fas fa-camera"
+          class="shrink-0"
+          size="small"
+          severity="secondary"
+          outlined
+          :disabled="!selected"
+          data-testid="screenshot"
+          @click="screenshot"
+        />
+        <Button
           label="Clear"
+          class="shrink-0"
           size="small"
           severity="secondary"
           outlined
           @click="clear"
         />
       </div>
-      <div class="overflow-auto min-h-0">
+      <div
+        class="overflow-auto min-h-0"
+        :class="{ 'max-h-14': layout === 'stacked' }"
+      >
         <button
           v-for="record in records"
           :key="record.id"
@@ -245,6 +313,7 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
       <div
         v-for="side in sides"
         :key="side.title"
+        ref="panes"
         class="min-w-0 min-h-0 flex flex-col gap-2 p-3 rounded bg-surface-raised"
         :class="{
           'flex-1': layout === 'side',
@@ -255,7 +324,7 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
         <strong>{{ side.title }}</strong>
         <pre
           class="max-w-full min-h-0 overflow-auto font-mono text-body whitespace-pre-wrap break-all select-text"
-          :style="{ width: textWidth }"
+          :style="textStyle"
         ><span
             v-for="(piece, i) in side.pieces"
             :key="i"
