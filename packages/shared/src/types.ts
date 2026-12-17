@@ -5,13 +5,15 @@ export type { ArgValue } from "./parser";
 
 export type ArgSpec = {
   name: string;
-  type: "string" | "number" | "boolean";
+  /** "any" passes the value on as typed. */
+  type: "string" | "number" | "boolean" | "any";
   default: ArgValue;
 };
 
 export const CATEGORIES = [
   "Encode",
   "Decode",
+  "XSS",
   "Hash",
   "HMAC",
   "Encrypt",
@@ -48,11 +50,16 @@ export type TagContext = {
 
 export type TagDef = {
   name: string;
+  /** Other names for the same tag, such as Hackvertor's. */
+  aliases: string[];
   category: Category;
   description: string;
   args: ArgSpec[];
   /** Produces a value without needing content, so it is inserted as <@tag/>. */
   selfClosing: boolean;
   example: string;
-  run: (input: Bin, args: ArgValue[], ctx: TagContext) => Bin;
+  /** Reorders arguments typed in another supported form, before defaults apply. */
+  adapt?: ((given: ArgValue[]) => ArgValue[]) | undefined;
+  /** `given` is how many arguments were typed, not counting defaults. */
+  run: (input: Bin, args: ArgValue[], ctx: TagContext, given: number) => Bin;
 };

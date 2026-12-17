@@ -46,9 +46,17 @@ The backend and frontend import the **built** `packages/shared/dist`. Run `pnpm 
 - If the headers use `context_body`, `context_request` or `context_param`, the body is converted first, so signatures cover what is really sent.
 - Output is limited to 10 MiB (`MAX_OUTPUT`), and tags that take a count have limits too. Keep both: a request can contain any tag.
 
+### Match Hackvertor
+
+Hackvertor's documentation is wrong in several places (`if_regex`, `substring`, `set_name`, `aes_encrypt`...), so do not trust it for results. `packages/shared/test/hackvertor.json` holds input and output pairs recorded by **running** version 2.2.70, and the tests compare ours with them. To add some, run its jar with Java 21, calling `burp.hv.Hackvertor.convert` from a small class outside this repo. That is fine under the rule above: run it, do not read or copy how it works.
+
+We differ on purpose where Hackvertor prints an error or nothing: we keep the tag and report an issue. The README lists the other differences.
+
 ### Add a tag
 
-1. Call `add(name, description, run, { args, example, selfClosing })` in the right file under `tags/`. Use Hackvertor's name and argument order when it has the same tag.
+1. Call `add(name, description, run, { args, example, selfClosing })` in the right file under `tags/`. Use Hackvertor's name, argument order and output when it has the same tag.
+   - `aliases` gives it more names. They are searchable and listed in `docs/TAGS.md`.
+   - `adapt` reorders arguments typed in a second supported form.
 2. Use `onText(...)` if the function needs characters instead of bytes.
 3. Give a real example: a test runs every example and fails on any issue. Add a test with an independently known result.
 4. Regenerate `docs/TAGS.md`.
@@ -61,6 +69,7 @@ Seen on Caido 0.60.1 with SDK 0.57. Check again after upgrades.
 - `*.example.com` does not match `example.com`. Caido rejects uppercase hosts, `host:port` and IPv6 in the rule.
 - HTTP History and Replay store the request as typed. Only the Sent tab shows the converted one.
 - Replay view modes receive the last **sent** request, or nothing before the first send. Use `openReplayRequest` instead.
+- In HTTP History and Intercept, view modes receive the selected request, and `when` hides the view for requests without tags. Intercept passes the original request, **without** the user's edits, but the edits are converted when forwarded.
 - Caido calls function props passed to dialogs. Pass callbacks through `events` in `showDialog`, with `defineEmits` in the component.
 - `sdk.automate.addRequestEditorExtension` had no effect, so tags are not highlighted in Automate.
 - Backend code runs in QuickJS, not Node. `crypto.subtle` is missing in the frontend over plain HTTP, so hashing and AES use the bundled noble libraries.

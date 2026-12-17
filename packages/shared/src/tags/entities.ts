@@ -18,7 +18,9 @@ const TABLE =
   "oacute:243 ocirc:244 otilde:245 ouml:246 divide:247 oslash:248 ugrave:249 " +
   "uacute:250 ucirc:251 uuml:252 yacute:253 thorn:254 yuml:255 ndash:8211 " +
   "mdash:8212 lsquo:8216 rsquo:8217 ldquo:8220 rdquo:8221 bull:8226 " +
-  "hellip:8230 euro:8364 trade:8482";
+  "hellip:8230 euro:8364 trade:8482 " +
+  // Second names. The last one wins when encoding.
+  "lbrack:91 rbrack:93 lbrace:123 rbrace:125";
 
 export const ENTITY_TO_CODE = new Map<string, number>();
 export const CODE_TO_ENTITY = new Map<number, string>();

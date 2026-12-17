@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.1.2]
+
+Results now match Hackvertor. Its documentation differs from what it really does in several places, so 0.1.1 gave different results for some tags.
+
+**New**
+
+- `saml` and `d_saml`
+- XSS tags: `iframe_data_url`, `iframe_src_doc`, `script_data`, `uppercase_script`, `template_eval`, `throw_eval`, `css_expression`, `behavior`, `datasrc`
+- `css_escapes6`, `remove_newlines`, `set_variable` and `get_variable`
+- Other names from Hackvertor, such as `burp_urlencode`, `d_jwt_get_payload`, `powershell` and `set_var`
+- AES in CFB and OFB modes
+- `xor_decrypt(3)` guesses a 3-character key
+- `<@get_name>text</@get_name>` uses the text if the variable is not set
+- Day and month names, and time zone offsets, in `date`
+- The converted view is also in HTTP History and Intercept
+
+**Changed: check requests you saved with 0.1.1**
+
+- `set_name` now prints its content. Wrap it in `remove_output` to print nothing
+- `aes_encrypt` prints Base64, so remove the `base64` tag around it. CTR adds padding unless you write `NoPadding`
+- `deflate_compress` adds a zlib header. Use `deflate_compress('raw')` for the old output
+- `substring` takes a start and an end position, not a length
+- `newline` prints LF. Use `newline(1,'CRLF')` for CRLF
+- `length` counts bytes
+- `css_escapes` prints the short form. Use `css_escapes6` for six digits
+- `html_entities` and `html5_entities` encode everything except letters and digits
+- `convert_base` takes a separator first. The form with two numbers still works
+- `if_regex` and `if_not_regex` with two arguments now work as in Hackvertor
+- `jwt_verify` prints `1` or `0`
+- Escapes use capital hex digits, `octal_escapes` has no leading zeros, and `dec2hex` prints at least two digits
+
 ## [0.1.1]
 
 - The Sent tab is cleared when you switch projects, so requests never show up in another project

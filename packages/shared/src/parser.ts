@@ -111,6 +111,10 @@ export function tokenize(text: string): TagToken[] {
     const name = match(NAME, text, i);
     if (name === undefined) continue;
     i += name.length;
+    const spaces = () => {
+      while (text[i] === " ") i++;
+    };
+    spaces();
     if (closing) {
       if (text[i] !== ">") continue;
       tokens.push({ kind: "close", name, args: [], from, to: i + 1 });
@@ -124,7 +128,7 @@ export function tokenize(text: string): TagToken[] {
       args = parsed.args;
       i = parsed.next;
     }
-    while (text[i] === " ") i++;
+    spaces();
     const self = text[i] === "/";
     if (self) i++;
     if (text[i] !== ">") continue;

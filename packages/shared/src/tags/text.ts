@@ -8,6 +8,7 @@ import {
 } from "fflate";
 
 import { type Bin, binToBytes, bytesToBin, utf8Decode } from "../bytes";
+import type { TagDef } from "../types";
 
 import { count, num, onText, regex, str, tagsFor } from "./define";
 
@@ -39,21 +40,17 @@ s.add(
   "Reverse the text",
   onText((t) => Array.from(t).reverse().join("")),
 );
-s.add(
-  "length",
-  "Number of characters",
-  onText((t) => String(Array.from(t).length)),
+s.add("length", "Number of bytes, as counted by Content-Length", (s) =>
+  String(s.length),
 );
 s.add(
   "substring",
-  "Part of the text: start position, then length",
-  onText((t, [start, len]) =>
-    Array.from(t)
-      .slice(Number(start), Number(start) + Number(len))
-      .join(""),
+  "Part of the text: start position, then end position",
+  onText((t, [start, end]) =>
+    Array.from(t).slice(Number(start), Number(end)).join(""),
   ),
   {
-    args: [num("start", 0), num("length", 5)],
+    args: [num("start", 0), num("end", 100)],
     example: "<@substring(0,5)>hello world</@substring>",
   },
 );
@@ -77,9 +74,16 @@ s.add(
 );
 s.add(
   "find",
-  "Text matched by a regular expression, comma-separated",
-  onText((t, [re]) => (t.match(regex(re ?? "")) ?? []).join(",")),
-  { args: [str("regex", "\\w+")], example: "<@find('[0-9]+')>id=42</@find>" },
+  "Text matched by a regular expression, comma-separated. group picks one ( ) group",
+  onText((t, [re, group]) =>
+    [...t.matchAll(regex(re ?? ""))]
+      .map((m) => m[Math.max(0, Number(group))] ?? "")
+      .join(","),
+  ),
+  {
+    args: [str("regex", "\\w+"), num("group", -1)],
+    example: "<@find('id=([0-9]+)',1)>id=42</@find>",
+  },
 );
 s.add(
   "repeat",
@@ -102,9 +106,9 @@ s.add(
 );
 s.add(
   "unique",
-  "Remove repeated lines, or repeated comma-separated items",
+  "Remove repeated lines, or repeated items separated by commas or spaces",
   (t) => {
-    const sep = t.includes("\n") ? "\n" : ",";
+    const sep = ["\n", ","].find((x) => t.includes(x)) ?? " ";
     return [...new Set(t.split(sep))].join(sep);
   },
   { example: "<@unique>a,b,a</@unique>" },
@@ -114,11 +118,28 @@ s.add("space", "Spaces", (_, [n]) => " ".repeat(count(n ?? 1)), {
   selfClosing: true,
   example: "a<@space(3)/>b",
 });
-s.add("newline", "CRLF line breaks", (_, [n]) => "\r\n".repeat(count(n ?? 1)), {
-  args: [num("count", 1)],
-  selfClosing: true,
-  example: "a<@newline(1)/>b",
-});
+s.add(
+  "newline",
+  "Line breaks: LF, CR or CRLF",
+  (_, [n, type]) => {
+    const text = { LF: "\n", CR: "\r", CRLF: "\r\n" }[
+      String(type).toUpperCase()
+    ];
+    if (text === undefined) throw new Error("type must be LF, CR or CRLF");
+    return text.repeat(count(n ?? 1));
+  },
+  {
+    args: [num("count", 1), str("type", "LF")],
+    selfClosing: true,
+    example: "a<@newline(1,'CRLF')/>b",
+  },
+);
+s.add(
+  "remove_newlines",
+  "Remove every line break",
+  (t) => t.replace(/[\r\n]/g, ""),
+  { example: "<@remove_newlines>a\nb</@remove_newlines>" },
+);
 s.add("remove_output", "Run the tags inside but print nothing", () => "", {
   example: "a<@remove_output>b</@remove_output>c",
 });
@@ -153,24 +174,31 @@ const digits = (base: number) => {
   return new RegExp(`^[${all}]+$`, "i");
 };
 /** BigInt keeps large IDs exact. */
-function rebase(value: string, from: number, to: number): string {
+function rebase(
+  value: string,
+  from: number,
+  to: number,
+  twoDigits = true,
+): string {
   if (!digits(from).test(value))
     throw new Error(`"${value}" is not a base-${from} number`);
   let n = 0n;
   for (const d of value.toLowerCase())
     n = n * BigInt(from) + BigInt(parseInt(d, 36));
-  return n.toString(to);
+  const out = n.toString(to);
+  return twoDigits && to === 16 ? out.padStart(2, "0") : out;
 }
 const rebaseAll = (t: Bin, from: number, to: number, pattern: string) =>
   t.replace(regex(pattern), (whole: string, ...rest: unknown[]) => {
     const group = typeof rest[0] === "string" ? rest[0] : whole;
-    return whole.replace(group, rebase(group, from, to));
+    const digitsOnly = from === 16 ? group.replace(/^0x/i, "") : group;
+    return whole.replace(group, rebase(digitsOnly, from, to));
   });
 for (const [name, from, to, pattern, sample] of [
   ["dec2hex", 10, 16, "(\\d+)", "255"],
   ["dec2oct", 10, 8, "(\\d+)", "8"],
   ["dec2bin", 10, 2, "(\\d+)", "10"],
-  ["hex2dec", 16, 10, "((?:[a-fA-F0-9])+)", "ff"],
+  ["hex2dec", 16, 10, "((?:0x)?[a-fA-F0-9]+)", "ff"],
   ["oct2dec", 8, 10, "([0-7]+)", "10"],
   ["bin2dec", 2, 10, "([01]+)", "1010"],
 ] as const) {
@@ -186,14 +214,23 @@ for (const [name, from, to, pattern, sample] of [
 }
 c.add(
   "convert_base",
-  "Convert numbers between any two bases (2 to 36)",
-  (t, [a, b, re]) => {
+  "Convert a list of numbers between any two bases (2 to 36)",
+  (t, [sep, a, b]) => {
     digits(Number(b));
-    return rebaseAll(t, Number(a), Number(b), String(re));
+    return t
+      .split(String(sep))
+      .map((x) =>
+        x.replace(/\S+/, (n) => rebase(n, Number(a), Number(b), false)),
+      )
+      .join(String(sep));
   },
   {
-    args: [num("from", 10), num("to", 36), str("regex", "([a-zA-Z0-9]+)")],
-    example: "<@convert_base(10,36)>123456</@convert_base>",
+    args: [str("separator", ","), num("from", 10), num("to", 36)],
+    adapt: (given) =>
+      typeof given[0] === "number" && given.length === 2
+        ? [",", ...given]
+        : given,
+    example: "<@convert_base(',',10,36)>123456,35</@convert_base>",
   },
 );
 c.add(
@@ -208,12 +245,15 @@ c.add(
 );
 c.add(
   "bin2ascii",
-  "8-bit binary to text",
+  "Binary to text. Separate the bytes with spaces, or use 8 digits for each",
   (t) => {
-    const bits = t.replace(/\s/g, "");
-    if (/[^01]/.test(bits) || bits.length % 8 !== 0)
+    const parts = t.split(/\s+/).filter((x) => x !== "");
+    if (
+      parts.some((x) => /[^01]/.test(x) || (x.length > 8 && x.length % 8 !== 0))
+    )
       throw new Error("input is not 8-bit binary");
-    return (bits.match(/.{8}/g) ?? [])
+    return parts
+      .flatMap((x) => x.match(/.{1,8}/g) ?? [])
       .map((b) => String.fromCharCode(parseInt(b, 2)))
       .join("");
   },
@@ -231,6 +271,17 @@ const bytes =
       );
     }
   };
+export function inflate(b: Uint8Array): Uint8Array {
+  const header = ((b[0] ?? 0) << 8) | (b[1] ?? 0);
+  if ((header & 0x0f00) === 0x0800 && header % 31 === 0) {
+    try {
+      return unzlibSync(b);
+    } catch {
+      // Raw data can look like a header by chance.
+    }
+  }
+  return inflateSync(b);
+}
 const around = (name: string) => ({
   example: `<@base64><@${name}>test</@${name}></@base64>`,
 });
@@ -251,15 +302,24 @@ z.add(
 );
 z.add(
   "deflate_compress",
-  "Raw deflate, as used by SAML redirects",
-  bytes("deflate", (b) => deflateSync(b)),
-  around("deflate_compress"),
+  "Deflate with a zlib header. Types: dynamic, fixed, store, or raw for no header",
+  (s, [type]) => {
+    const kind = String(type);
+    if (!["dynamic", "fixed", "store", "raw"].includes(kind))
+      throw new Error("type must be dynamic, fixed, store or raw");
+    return bytes("deflate", (b) =>
+      kind === "raw"
+        ? deflateSync(b)
+        : zlibSync(b, { level: kind === "store" ? 0 : 9 }),
+    )(s);
+  },
+  { args: [str("type", "dynamic")], ...around("deflate_compress") },
 );
 z.add(
   "deflate_decompress",
-  "Raw inflate",
-  bytes("inflate", (b) => inflateSync(b)),
-  from("deflate_decompress", "K0ktLgEA"),
+  "Inflate, with or without a zlib header",
+  bytes("inflate", inflate),
+  from("deflate_decompress", "eJwrSS0uAQAEXQHB"),
 );
 z.add(
   "zlib_compress",
@@ -280,23 +340,28 @@ const IF_ARGS = [
   str("if_true", "yes"),
   str("if_false", "no"),
 ];
+/**
+ * Three arguments choose between two values. Hackvertor's form has two, and
+ * prints the content if the second argument matches.
+ */
+const ifRegex =
+  (wanted: boolean): TagDef["run"] =>
+  (t, [re, yes, no], _ctx, given) => {
+    const test = (text: Bin) =>
+      regex(re ?? "", "").test(utf8Decode(text)) === wanted;
+    if (given === 2) return test(String(yes)) ? t : "";
+    return String(test(t) ? yes : no);
+  };
 i.add(
   "if_regex",
-  "One value if the content matches, another if not",
-  (t, [re, yes, no]) =>
-    String(regex(re ?? "", "").test(utf8Decode(t)) ? yes : no),
+  "One value if the content matches, another if not. With two arguments (regex, value): prints the content if the value matches",
+  ifRegex(true),
   { args: IF_ARGS, example: "<@if_regex('^a','yes','no')>admin</@if_regex>" },
 );
-i.add(
-  "if_not_regex",
-  "The reverse of if_regex",
-  (t, [re, yes, no]) =>
-    String(regex(re ?? "", "").test(utf8Decode(t)) ? no : yes),
-  {
-    args: IF_ARGS,
-    example: "<@if_not_regex('^a','yes','no')>admin</@if_not_regex>",
-  },
-);
+i.add("if_not_regex", "The reverse of if_regex", ifRegex(false), {
+  args: IF_ARGS,
+  example: "<@if_not_regex('^a','yes','no')>admin</@if_not_regex>",
+});
 i.add(
   "isJson",
   "true if the content is a JSON object or array",

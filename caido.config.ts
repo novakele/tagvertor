@@ -9,7 +9,7 @@ export default defineConfig({
   name: "Tagvertor",
   description:
     "Hackvertor-style tags for Caido: wrap text in <@base64>...</@base64> and it is converted when the request is sent.",
-  version: "0.1.1",
+  version: "0.1.2",
   author: {
     name: "novakele",
     url: "https://github.com/novakele/tagvertor",

@@ -37,8 +37,15 @@ export const init = (sdk: FrontendSDK) => {
   sdk.replay.addRequestEditorExtension(tagExtension(sdk));
   sdk.replay.addRequestViewMode({
     label: "Tagvertor",
-    view: { component: RequestPreview },
+    view: { component: RequestPreview, props: { place: "replay" } },
   });
+  for (const place of ["intercept", "httpHistory"] as const) {
+    sdk[place].addRequestViewMode({
+      label: "Tagvertor",
+      view: { component: RequestPreview, props: { place } },
+      when: (request) => request.raw.includes("<@"),
+    });
+  }
 
   // An Automate run can repeat one mistake thousands of times: warn once a minute.
   const lastWarned = new Map<string, number>();

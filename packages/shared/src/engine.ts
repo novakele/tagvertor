@@ -34,7 +34,8 @@ export function memoryVariables(
   };
 }
 
-function coerceArgs(def: TagDef, given: ArgValue[]): ArgValue[] {
+function coerceArgs(def: TagDef, typed: ArgValue[]): ArgValue[] {
+  const given = def.adapt?.(typed) ?? typed;
   if (given.length > def.args.length) {
     throw new Error(
       def.args.length === 0
@@ -45,6 +46,7 @@ function coerceArgs(def: TagDef, given: ArgValue[]): ArgValue[] {
   return def.args.map((spec, i) => {
     const value = given[i];
     if (value === undefined) return spec.default;
+    if (spec.type === "any") return value;
     if (spec.type === "string") return String(value);
     if (spec.type === "number") {
       const n = Number(value);
@@ -91,7 +93,7 @@ export function convert(
           ? render(parse(arg))
           : arg,
       );
-      const output = def.run(inner, coerceArgs(def, args), ctx);
+      const output = def.run(inner, coerceArgs(def, args), ctx, args.length);
       if (output.length > MAX_OUTPUT) throw new Error("output is over 10 MiB");
       converted++;
       return output;

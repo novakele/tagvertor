@@ -1,5 +1,5 @@
 import { type Bin, utf8Encode } from "../bytes";
-import type { RequestInfo, TagContext, TagDef } from "../types";
+import type { ArgValue, RequestInfo, TagContext, TagDef } from "../types";
 
 import { totp } from "./crypto";
 import { bool, count, num, str, tagsFor } from "./define";
@@ -103,6 +103,16 @@ const pick = (chars: string, size: number) => {
   return out;
 };
 
+const shuffle = (text: string) => {
+  const order = randomBytes(text.length * 4);
+  const key = (i: number) =>
+    new DataView(order.buffer).getUint32(i * 4) + i / text.length;
+  return Array.from(text, (c, i) => ({ c, k: key(i) }))
+    .sort((a, b) => a.k - b.k)
+    .map((x) => x.c)
+    .join("");
+};
+
 const r = tagsFor("Random");
 r.add(
   "uuid",
@@ -146,8 +156,17 @@ for (const [name, chars, what] of [
 r.add(
   "random",
   "Random string made from the characters inside the tag",
-  (t, [n]) => pick(t, count(n ?? 0, 100_000)),
-  { args: [num("length", 10)], example: "<@random(8)>abc123</@random>" },
+  (t, [n, every]) => {
+    const size = count(n ?? 0, 100_000);
+    if (every !== true) return pick(t, size);
+    if (t.length > size)
+      throw new Error("length is too short to use every character");
+    return shuffle(t + pick(t, size - t.length));
+  },
+  {
+    args: [num("length", 10), bool("use_every_character", false)],
+    example: "<@random(8)>abc123</@random>",
+  },
 );
 
 const v = tagsFor("Variables");
@@ -163,6 +182,9 @@ const step =
     ctx.variables.set(name, String(n + by), true);
     return current;
   };
+/** Hackvertor's order is (start, name, enabled). */
+const startFirst = (given: ArgValue[]) =>
+  typeof given[0] === "number" ? [given[1] ?? "counter", given[0]] : given;
 export function checkName(name: string): void {
   if (!/^[A-Za-z0-9_]+$/.test(name))
     throw new Error("variable names may only use letters, digits and _");
@@ -170,25 +192,68 @@ export function checkName(name: string): void {
 v.add("increment_var", "Print a counter, then add 1 to it", step(1), {
   args: [str("name", "counter"), num("start", 1)],
   selfClosing: true,
+  adapt: startFirst,
   example: "<@increment_var('counter',1)/>",
 });
 v.add("decrement_var", "Print a counter, then subtract 1 from it", step(-1), {
   args: [str("name", "counter"), num("start", 1)],
   selfClosing: true,
+  adapt: startFirst,
   example: "<@decrement_var('counter',10)/>",
 });
 /** Templates: findTag() expands get_NAME and set_NAME for any variable name. */
-v.add("get_NAME", "Value of a variable. Replace NAME with its name", () => "", {
-  selfClosing: true,
-  example: "<@get_token/>",
-});
+v.add(
+  "get_NAME",
+  "Value of a variable. Replace NAME with its name. Text inside the tag is used if the variable is not set",
+  () => "",
+  { selfClosing: true, example: "<@get_token/>" },
+);
 v.add(
   "set_NAME",
-  "Store the content in a variable and print nothing. true keeps it after a restart",
+  "Print the content and store it in a variable. true keeps it after a restart. Wrap it in remove_output to print nothing",
   () => "",
   {
     args: [bool("persistent", false)],
     example: "<@set_token(false)>abc</@set_token>",
+  },
+);
+
+const setVariable = (
+  name: string,
+  value: Bin,
+  persistent: boolean,
+  ctx: TagContext,
+) => {
+  checkName(name);
+  ctx.variables.set(name, value, persistent);
+  return value;
+};
+const getVariable = (name: string, fallback: Bin, ctx: TagContext) => {
+  const value = ctx.variables.get(name);
+  if (value !== undefined) return value;
+  if (fallback === "") throw new Error(`variable "${name}" is not set`);
+  return fallback;
+};
+v.add(
+  "get_variable",
+  "Same as get_NAME, with the name as an argument",
+  (input, [name], ctx) => getVariable(String(name), input, ctx),
+  {
+    args: [str("name", "token")],
+    aliases: ["get_var", "get"],
+    selfClosing: true,
+    example: "<@get_variable('token')/>",
+  },
+);
+v.add(
+  "set_variable",
+  "Same as set_NAME, with the name as an argument",
+  (input, [name, persistent], ctx) =>
+    setVariable(String(name), input, persistent === true, ctx),
+  {
+    args: [str("name", "token"), bool("persistent", false)],
+    aliases: ["set_var", "set"],
+    example: "<@set_variable('token')>abc</@set_variable>",
   },
 );
 
@@ -200,18 +265,17 @@ function variableTag(tag: string): TagDef | undefined {
     ...template,
     name: tag,
     run: (input, args, ctx) => {
-      if (action === "set") {
-        ctx.variables.set(name, input, args[0] === true);
-        return "";
-      }
-      const value = ctx.variables.get(name);
-      if (value === undefined) throw new Error(`variable "${name}" is not set`);
-      return value;
+      return action === "set"
+        ? setVariable(name, input, args[0] === true, ctx)
+        : getVariable(name, input, ctx);
     },
   };
 }
 
 const q = tagsFor("Request");
+/** Hackvertor adds a permission key at the end. It is not needed here. */
+const withoutKey = (size: number) => (given: ArgValue[]) =>
+  given.slice(0, size);
 function need(ctx: TagContext): RequestInfo {
   if (!ctx.request) throw new Error("only works inside a request");
   return ctx.request;
@@ -233,13 +297,13 @@ q.add(
   "context_body",
   "Request body exactly as it will be sent. Use it in headers, for signatures",
   (_, _a, ctx) => body(need(ctx)),
-  { selfClosing: true },
+  { selfClosing: true, adapt: withoutKey(0) },
 );
 q.add(
   "context_request",
   "Whole request, headers as typed",
   (_, _a, ctx) => need(ctx).head + need(ctx).body,
-  { selfClosing: true },
+  { selfClosing: true, adapt: withoutKey(0) },
 );
 q.add(
   "context_url",
@@ -263,6 +327,7 @@ q.add(
   {
     args: [str("template", "$protocol://$host$path")],
     selfClosing: true,
+    adapt: withoutKey(1),
     example: "<@context_url('$host')/>",
   },
 );
@@ -281,6 +346,7 @@ q.add(
   {
     args: [str("name", "Cookie")],
     selfClosing: true,
+    adapt: withoutKey(1),
     example: "<@context_header('Cookie')/>",
   },
 );
@@ -300,9 +366,80 @@ q.add(
   {
     args: [str("name", "id")],
     selfClosing: true,
+    adapt: withoutKey(1),
     example: "<@context_param('id')/>",
   },
 );
+
+const DAYS = "Sunday Monday Tuesday Wednesday Thursday Friday Saturday".split(
+  " ",
+);
+const MONTHS =
+  "January February March April May June July August September October November December".split(
+    " ",
+  );
+/** A subset of Java's SimpleDateFormat, which Hackvertor uses. */
+export function formatDate(format: string, now: number, offset: number) {
+  const t = new Date(now + offset * 60_000);
+  const two = (n: number) => String(n).padStart(2, "0");
+  const sign = offset < 0 ? "-" : "+";
+  const hh = two(Math.floor(Math.abs(offset) / 60));
+  const mm = two(Math.abs(offset) % 60);
+  const name = (all: string[], i: number, size: number) =>
+    (all[i] ?? "").slice(0, size > 3 ? undefined : 3);
+  const month = t.getUTCMonth();
+  const hour = t.getUTCHours();
+  const field = (letter: string, size: number): string | number => {
+    switch (letter) {
+      case "y":
+      case "Y":
+        return size === 2 ? two(t.getUTCFullYear() % 100) : t.getUTCFullYear();
+      case "M":
+        return size > 2 ? name(MONTHS, month, size) : month + 1;
+      case "d":
+        return t.getUTCDate();
+      case "E":
+        return name(DAYS, t.getUTCDay(), size);
+      case "H":
+        return hour;
+      case "h":
+        return hour % 12 || 12;
+      case "a":
+        return hour < 12 ? "AM" : "PM";
+      case "m":
+        return t.getUTCMinutes();
+      case "s":
+        return t.getUTCSeconds();
+      case "S":
+        return t.getUTCMilliseconds();
+      case "Z":
+        return `${sign}${hh}${mm}`;
+      case "X":
+        return offset === 0
+          ? "Z"
+          : sign + hh + (size === 1 ? "" : size === 2 ? mm : `:${mm}`);
+      case "z":
+        return offset === 0 ? "GMT" : `GMT${sign}${hh}:${mm}`;
+      case "T":
+        return letter.repeat(size);
+      default:
+        throw new Error(
+          `unknown date letter "${letter}"; put text in ' quotes`,
+        );
+    }
+  };
+  return format.replace(
+    /'((?:[^']|'')*)'|([A-Za-z])\2*/g,
+    (whole: string, quoted?: string, letter?: string) => {
+      if (whole === "''") return "'";
+      if (letter === undefined) return (quoted ?? "").replace(/''/g, "'");
+      const value = field(letter, whole.length);
+      return typeof value === "number"
+        ? String(value).padStart(whole.length, "0")
+        : value;
+    },
+  );
+}
 
 const d = tagsFor("Date");
 d.add(
@@ -316,7 +453,7 @@ d.add("timestamp_ms", "Unix time in milliseconds", () => String(Date.now()), {
 });
 d.add(
   "date",
-  "Current date. Letters: yyyy MM dd HH mm ss SSS. Zone: UTC or an offset such as -05:00",
+  "Current date, using Java's letters: yyyy MM dd HH mm ss SSS, EEE MMM for names, Z or XXX for the offset. Text goes in ' quotes. Zone: UTC or an offset such as -05:00",
   (_, args) => {
     const [format, zone] = args.map(String) as [string, string];
     const offset =
@@ -328,19 +465,7 @@ d.add(
         ? 0
         : (offset[1] === "-" ? -1 : 1) *
           (Number(offset[2]) * 60 + Number(offset[3]));
-    const iso = new Date(Date.now() + minutes * 60_000).toISOString();
-    const fields: Record<string, string> = {
-      yyyy: iso.slice(0, 4),
-      MM: iso.slice(5, 7),
-      dd: iso.slice(8, 10),
-      HH: iso.slice(11, 13),
-      mm: iso.slice(14, 16),
-      ss: iso.slice(17, 19),
-      SSS: iso.slice(20, 23),
-    };
-    return utf8Encode(
-      format.replace(/yyyy|MM|dd|HH|mm|SSS|ss/g, (k) => fields[k] ?? k),
-    );
+    return utf8Encode(formatDate(format, Date.now(), minutes));
   },
   {
     args: [str("format", "yyyy-MM-dd HH:mm:ss"), str("timezone", "UTC")],

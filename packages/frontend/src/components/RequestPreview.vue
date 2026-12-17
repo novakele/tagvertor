@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RequestFull } from "@caido/sdk-frontend";
+import type { RequestDraft, RequestFull } from "@caido/sdk-frontend";
 import type { PreviewResult } from "shared";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 
@@ -7,22 +7,27 @@ import { openReplayRequest, type OpenRequest } from "@/replay";
 import { isCovered, setupLoaded } from "@/setup";
 import type { FrontendSDK } from "@/types";
 
-const { sdk, request = undefined } = defineProps<{
+const {
+  sdk,
+  place,
+  request = undefined,
+} = defineProps<{
   sdk: FrontendSDK;
-  request?: RequestFull;
+  place: "replay" | "intercept" | "httpHistory";
+  request?: RequestFull | RequestDraft;
 }>();
 
 const source = ref<OpenRequest>();
 const result = ref<PreviewResult>();
 
 /**
- * Caido passes the last request that was sent, or nothing before the first
- * send. Reading the open entry instead also covers edits not sent yet.
+ * In Replay, Caido passes the last request that was sent, or nothing before the
+ * first send. Reading the open entry instead also covers edits not sent yet.
  */
 let latest = 0;
 const load = async () => {
   const mine = ++latest;
-  const open = await openReplayRequest(sdk);
+  const open = place === "replay" ? await openReplayRequest(sdk) : request;
   const preview =
     open &&
     (await sdk.backend.preview({
@@ -35,9 +40,11 @@ const load = async () => {
 };
 
 onMounted(load);
-watch(() => request?.id, load);
-const sessions = sdk.replay.onCurrentSessionChange(load);
-onUnmounted(() => sessions.stop());
+watch(() => request, load);
+if (place === "replay") {
+  const sessions = sdk.replay.onCurrentSessionChange(load);
+  onUnmounted(() => sessions.stop());
+}
 
 const inactive = computed(() => {
   const host = source.value?.host;
@@ -52,9 +59,17 @@ const inactive = computed(() => {
     >
       <span v-if="inactive">
         <i class="fas fa-triangle-exclamation"></i>
-        {{ source?.host }} is not enabled in Tagvertor → Setup, so tags will be
-        sent as typed.
+        {{ source?.host }} is not enabled in Tagvertor → Setup, so tags
+        {{ place === "httpHistory" ? "are" : "will be" }} sent as typed.
       </span>
+      <span v-else-if="place === 'httpHistory'"
+        >Converted again just now, so random values, dates and variables can
+        differ. The request that was really sent is in Tagvertor → Sent.</span
+      >
+      <span v-else-if="place === 'intercept'"
+        >Preview of the request as it arrived. Edits you make here are not
+        shown, but their tags are converted when you forward it.</span
+      >
       <span v-else
         >Preview of what the server receives.
         {{ result?.converted ?? 0 }} tag(s) converted.</span

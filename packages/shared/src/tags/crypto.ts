@@ -1,4 +1,4 @@
-import { cbc, ctr, ecb, gcm } from "@noble/ciphers/aes";
+import { cbc, cfb, ctr, ecb, gcm } from "@noble/ciphers/aes";
 import { hmac } from "@noble/hashes/hmac";
 import { md5, ripemd160, sha1 } from "@noble/hashes/legacy";
 import { sha224, sha256, sha384, sha512 } from "@noble/hashes/sha2";
@@ -6,6 +6,7 @@ import { sha3_224, sha3_256, sha3_384, sha3_512 } from "@noble/hashes/sha3";
 
 import {
   base64Decode,
+  base64Encode,
   base64UrlEncode,
   type Bin,
   binToBytes,
@@ -69,12 +70,14 @@ function aes(
   }
   const k = binToBytes(key);
   const v = binToBytes(iv);
-  if ((mode === "CBC" || mode === "CTR") && v.length !== 16) {
+  if (["CBC", "CTR", "CFB", "OFB"].includes(mode) && v.length !== 16) {
     throw new Error(`IV must be 16 bytes, got ${v.length}`);
   }
   if (mode === "GCM" && v.length < 8)
     throw new Error("GCM needs an IV of at least 8 bytes");
   const opts = { disablePadding: padding === "NOPADDING" };
+  // Java also pads the modes that do not need it.
+  const pads = ["CTR", "CFB", "OFB"].includes(mode) && !opts.disablePadding;
   const cipher =
     mode === "ECB"
       ? ecb(k, opts)
@@ -82,25 +85,96 @@ function aes(
         ? cbc(k, v, opts)
         : mode === "CTR"
           ? ctr(k, v)
-          : mode === "GCM"
-            ? gcm(k, v)
-            : undefined;
+          : mode === "CFB"
+            ? cfb(k, v)
+            : mode === "OFB"
+              ? ofb(k, v)
+              : mode === "GCM"
+                ? gcm(k, v)
+                : undefined;
   if (!cipher)
-    throw new Error(`unsupported mode ${mode}; use ECB, CBC, CTR or GCM`);
-  const data = binToBytes(input);
-  return bytesToBin(encrypt ? cipher.encrypt(data) : cipher.decrypt(data));
+    throw new Error(
+      `unsupported mode ${mode}; use ECB, CBC, CTR, CFB, OFB or GCM`,
+    );
+  if (encrypt)
+    return base64Encode(
+      bytesToBin(cipher.encrypt(binToBytes(pads ? pad(input) : input))),
+    );
+  const output = bytesToBin(cipher.decrypt(binToBytes(ciphertext(input))));
+  return pads ? unpad(output) : output;
+}
+
+/** Encrypting zeros with CBC gives exactly the OFB key stream. */
+function ofb(key: Uint8Array, iv: Uint8Array) {
+  const run = (data: Uint8Array) => {
+    const zeros = new Uint8Array(Math.ceil(data.length / 16) * 16);
+    const stream =
+      data.length === 0
+        ? zeros
+        : cbc(key, iv, { disablePadding: true }).encrypt(zeros);
+    return data.map((b, i) => b ^ (stream[i] ?? 0));
+  };
+  return { encrypt: run, decrypt: run };
+}
+
+const pad = (s: Bin): Bin => {
+  const n = 16 - (s.length % 16);
+  return s + String.fromCharCode(n).repeat(n);
+};
+const unpad = (s: Bin): Bin => {
+  const n = s.charCodeAt(s.length - 1);
+  if (!(n >= 1 && n <= 16) || !s.endsWith(String.fromCharCode(n).repeat(n)))
+    throw new Error("wrong key or IV, or the data needs NoPadding");
+  return s.slice(0, -n);
+};
+
+/** Base64 as printed by aes_encrypt, or raw bytes. */
+function ciphertext(input: Bin): Bin {
+  try {
+    return base64Decode(input);
+  } catch {
+    return input;
+  }
 }
 
 const xor: (s: Bin, args: (string | number | boolean)[]) => Bin = (
   s,
   [key],
 ) => {
-  const k = String(key);
+  const k = typeof key === "number" ? guessXorKey(s, key) : String(key);
   if (k === "") throw new Error("key is empty");
   return bytesToBin(
     binToBytes(s).map((b, i) => b ^ k.charCodeAt(i % k.length)),
   );
 };
+
+/** Roughly how common each character is in text, for guessing XOR keys. */
+const COMMON = " etaoinshrdlucmfwypvbgkjqxz";
+function score(byte: number): number {
+  const c = String.fromCharCode(byte);
+  const rank = COMMON.indexOf(c.toLowerCase());
+  if (rank !== -1) return (c === c.toLowerCase() ? 40 : 20) - rank / 2;
+  if (byte > 126 || (byte < 32 && !"\t\r\n".includes(c))) return -60;
+  return /[0-9.,'"-]/.test(c) ? 8 : 0;
+}
+function guessXorKey(s: Bin, size: number): string {
+  if (!(Number.isInteger(size) && size >= 1 && size <= 64))
+    throw new Error("key length must be from 1 to 64");
+  const sample = s.slice(0, 20_000);
+  let key = "";
+  for (let at = 0; at < size; at++) {
+    let best = 0;
+    let bestScore = -Infinity;
+    for (let k = 0; k < 256; k++) {
+      let total = 0;
+      for (let i = at; i < sample.length; i += size)
+        total += score(sample.charCodeAt(i) ^ k);
+      if (total > bestScore) [best, bestScore] = [k, total];
+    }
+    key += String.fromCharCode(best);
+  }
+  return key;
+}
 
 const shift = (c: string, by: number) => {
   const base = c <= "Z" ? 65 : 97;
@@ -132,33 +206,38 @@ const AES_ARGS = [
 const enc = tagsFor("Encrypt");
 enc.add(
   "aes_encrypt",
-  "AES encrypt (ECB, CBC, CTR, GCM). Output is raw bytes, so wrap it in base64 or hex",
+  "AES encrypt (ECB, CBC, CTR, CFB, OFB, GCM). Prints Base64. The key and IV are text",
   (s, args) => aes(s, args, true),
   {
     args: AES_ARGS,
     example:
-      "<@base64><@aes_encrypt('16-byte-key-here','AES/CBC/PKCS5Padding','16-byte-iv--here')>test</@aes_encrypt></@base64>",
+      "<@aes_encrypt('16-byte-key-here','AES/CBC/PKCS5Padding','16-byte-iv--here')>test</@aes_encrypt>",
   },
 );
 enc.add(
   "aes_decrypt",
-  "AES decrypt. Input is raw bytes, so decode it first",
+  "AES decrypt. Takes Base64 or raw bytes",
   (s, args) => aes(s, args, false),
   {
     args: AES_ARGS,
     example:
-      "<@aes_decrypt('16-byte-key-here','AES/CBC/PKCS5Padding','16-byte-iv--here')><@d_base64>L5nvs5+oKM55DaRyo9lVBQ==</@d_base64></@aes_decrypt>",
+      "<@aes_decrypt('16-byte-key-here','AES/CBC/PKCS5Padding','16-byte-iv--here')>L5nvs5+oKM55DaRyo9lVBQ==</@aes_decrypt>",
   },
 );
 enc.add("xor", "XOR with a repeating key. Output is raw bytes", xor, {
   args: [str("key", "key")],
   example: "<@hex><@xor('key')>test</@xor></@hex>",
 });
-enc.add("xor_decrypt", "Same operation as xor", xor, {
-  args: [str("key", "key")],
-  example:
-    "<@xor_decrypt('key')><@hex2ascii>1f000a1f</@hex2ascii></@xor_decrypt>",
-});
+enc.add(
+  "xor_decrypt",
+  "Undo xor. A number instead of a key guesses a key of that length, for English text",
+  xor,
+  {
+    args: [{ name: "key", type: "any", default: "key" }],
+    example:
+      "<@xor_decrypt('key')><@hex2ascii>1f000a1f</@hex2ascii></@xor_decrypt>",
+  },
+);
 enc.add("rotN", "Rotate letters by N", (s, [n]) => rot(s, Number(n)), {
   args: [num("n", 13)],
   example: "<@rotN(13)>test</@rotN>",
@@ -167,7 +246,7 @@ enc.add(
   "rotN_bruteforce",
   "Show all 25 rotations",
   (s) =>
-    Array.from({ length: 25 }, (_, i) => `${i + 1}: ${rot(s, i + 1)}`).join(
+    Array.from({ length: 25 }, (_, i) => `${i + 1}=${rot(s, i + 1)}`).join(
       "\n",
     ),
   { example: "<@rotN_bruteforce>grfg</@rotN_bruteforce>" },
@@ -240,25 +319,27 @@ jwt.add(
     example: `<@jwt('HS256','secret')>{"sub":"admin"}</@jwt>`,
   },
 );
-jwt.add("jwt_get_header", "Decode the JWT header", (s) => jwtPart(s, 0), {
-  example: `<@jwt_get_header>${SAMPLE}</@jwt_get_header>`,
+jwt.add("d_jwt_get_header", "Decode the JWT header", (s) => jwtPart(s, 0), {
+  aliases: ["jwt_get_header"],
+  example: `<@d_jwt_get_header>${SAMPLE}</@d_jwt_get_header>`,
 });
-jwt.add("jwt_get_payload", "Decode the JWT payload", (s) => jwtPart(s, 1), {
-  example: `<@jwt_get_payload>${SAMPLE}</@jwt_get_payload>`,
+jwt.add("d_jwt_get_payload", "Decode the JWT payload", (s) => jwtPart(s, 1), {
+  aliases: ["jwt_get_payload"],
+  example: `<@d_jwt_get_payload>${SAMPLE}</@d_jwt_get_payload>`,
 });
 jwt.add(
-  "jwt_verify",
-  "true if the HMAC signature matches the secret",
+  "d_jwt_verify",
+  "1 if the HMAC signature matches the secret, 0 if not",
   (s, [secret]) => {
     const { alg } = JSON.parse(jwtPart(s, 0)) as { alg?: unknown };
     const [head = "", body = "", signature = ""] = s.trim().split(".");
-    return String(
-      jwtSign(`${head}.${body}`, String(alg), String(secret)) === signature,
-    );
+    const expected = jwtSign(`${head}.${body}`, String(alg), String(secret));
+    return expected === signature ? "1" : "0";
   },
   {
     args: [str("secret", "secret")],
-    example: `<@jwt_verify('secret')>${SAMPLE}</@jwt_verify>`,
+    aliases: ["jwt_verify"],
+    example: `<@d_jwt_verify('secret')>${SAMPLE}</@d_jwt_verify>`,
   },
 );
 

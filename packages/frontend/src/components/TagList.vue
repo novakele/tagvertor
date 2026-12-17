@@ -18,14 +18,14 @@ const matches = computed(() => {
     .toLowerCase()
     .split(/\s+/)
     .filter((w) => w !== "");
-  const score = (tag: TagDef) =>
-    tag.name.toLowerCase() === words[0]
-      ? 0
-      : tag.name.toLowerCase().startsWith(words[0] ?? "")
-        ? 1
-        : 2;
+  const score = (tag: TagDef) => {
+    const names = [tag.name, ...tag.aliases].map((n) => n.toLowerCase());
+    if (names.includes(words[0] ?? "")) return 0;
+    return names.some((n) => n.startsWith(words[0] ?? "")) ? 1 : 2;
+  };
   const found = TAGS.filter((tag) => {
-    const text = `${tag.name} ${tag.category} ${tag.description}`.toLowerCase();
+    const text =
+      `${tag.name} ${tag.aliases.join(" ")} ${tag.category} ${tag.description}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
   return words.length === 0 ? found : found.sort((a, b) => score(a) - score(b));
@@ -94,7 +94,12 @@ onMounted(() => {
           @mousedown.prevent
           @click="emit('pick', tag)"
         >
-          <div class="font-mono text-body">{{ tag.name }}</div>
+          <div class="font-mono text-body">
+            {{ tag.name }}
+            <span v-if="tag.aliases.length > 0" class="text-fg-muted"
+              >or {{ tag.aliases.join(", ") }}</span
+            >
+          </div>
           <div class="text-caption text-fg-muted">{{ tag.description }}</div>
         </button>
       </div>

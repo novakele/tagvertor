@@ -77,8 +77,14 @@ Open **Tagvertor** in the sidebar, then **Setup** (1). Type a host (2) and click
 
 ![The Sent tab with the original and converted request side by side](docs/images/sent.png)
 
+**For requests from your browser:** HTTP History and Intercept have the same Tagvertor view. Select a request that contains a tag, then turn the view on once in each page, with the same **+** button. It does not appear for requests without tags.
+
+![The Tagvertor view of a request in HTTP History](docs/images/history.png)
+
+In HTTP History, the view converts the request again, so random values and dates differ from what was sent. In Intercept, it shows the request as it arrived, without your edits.
+
 > [!NOTE]
-> Caido's own HTTP History and Replay keep the request **as you typed it**, tags included. That is normal. The Sent tab is where you see the real one.
+> Caido stores the request **as you typed it**, tags included. That is normal. The Sent tab is where you see the real one.
 
 ## Everyday use
 
@@ -125,6 +131,10 @@ Variables are shared by all your projects and stored unencrypted on the machine 
 
 Text arguments go in single or double quotes. Tag names are case-sensitive. [See all tags](docs/TAGS.md).
 
+### Coming from Hackvertor?
+
+Paste your payloads as they are: tag names, argument order and results are the same. [The differences are listed below](#compared-with-hackvertor).
+
 ## Recipes
 
 **Sign the request body.** `context_body` is the body after its own tags were converted, so the signature matches what is sent:
@@ -142,13 +152,25 @@ Authorization: Bearer <@jwt('HS256','secret')>{"sub":"admin","iat":<@timestamp/>
 **Use the same random value twice:**
 
 ```http
-X-Id: <@set_id><@uuid/></@set_id><@get_id/>
+X-Id: <@set_id><@uuid/></@set_id>
 X-Id-Copy: <@get_id/>
 ```
+
+`set_` prints the value and remembers it. To remember it without printing, put it inside `<@remove_output>`.
 
 **Send a new number each time:** `<@increment_var('order',1000)/>` sends 1000, then 1001, and so on.
 
 **Encode Automate payloads.** Put the placeholder inside the tag, for example `<@base64>§admin§</@base64>`, where `§` marks the placeholder you set with the **+** button. Then open Automate's **Preprocessors** tab and remove **URL Encode** if you do not want it: it runs before the tag and would encode the payload twice.
+
+**Edit a SAML message.** Wrap the `SAMLRequest` or `SAMLResponse` value in `d_saml` and use **Convert selected tags now** to read the XML. Change it, then wrap it in `saml` to send it in a URL:
+
+```http
+GET /sso?SAMLRequest=<@saml><samlp:AuthnRequest ID="x"/></@saml> HTTP/1.1
+```
+
+For a form (POST), messages are usually not compressed: use `<@urlencode><@base64>...</@base64></@urlencode>` instead of `saml`.
+
+**Encrypt a value with AES:** `<@aes_encrypt('16-byte-key-here','AES/CBC/PKCS5Padding','16-byte-iv--here')>text</@aes_encrypt>` sends Base64.
 
 **Send a one-time code:** `<@totp('JBSWY3DPEHPK3PXP')/>`
 
@@ -164,20 +186,37 @@ X-Id-Copy: <@get_id/>
 | Automate payloads are encoded twice | Remove the **URL Encode** preprocessor in Automate. |
 | The browser's URL bar does not convert tags | Browsers encode `<` in addresses. Put the tag in Replay instead. |
 | `Content-Length` is wrong | Tagvertor corrects it only if it was right before conversion, so request smuggling tests keep their wrong length. Caido has its own setting for this in Replay's gear menu. |
-| `AES` output looks broken | It is raw bytes. Wrap it: `<@base64><@aes_encrypt(...)>...</@aes_encrypt></@base64>`. |
+| You need AES output as hex or raw bytes | `aes_encrypt` prints Base64. For raw bytes, put it inside `d_base64`. For hex, put that inside `hex`. |
 
 **To update:** install the new zip the same way. If **Install Package** is greyed out, uninstall Tagvertor first. Uninstalling removes your enabled hosts, so add them again, and write down your variables before you do it.
 
 ## Compared with Hackvertor
 
-Tag names and argument order follow Hackvertor's documentation, so most payloads can be pasted as they are. This is a new implementation, not a translation of the Java code, and it is not affiliated with Hackvertor or Caido.
+Tag names, argument order and results follow Hackvertor, so you can paste payloads as they are. The tests compare over 100 payloads with the output of Hackvertor 2.2.70. This is a new implementation, not a translation of the Java code, and it is not affiliated with Hackvertor or Caido.
 
-Not included yet:
+**What works differently**
 
-- Custom tags and code execution (`python`, `javascript`, `system`, `read_file`...)
-- `check` conditions with `&&` and `||`
-- Tag Automator, Jigsaw Mode, the tag store and AI tags
-- Brotli and bzip2, fake data, and less common hashes such as Whirlpool, Tiger and Skein
+- A failed tag is sent as typed and reported, instead of being replaced by an error message or nothing.
+- `auto_decode` prints the decoded text. Hackvertor wraps it in the tags that encode it again.
+- `split_join` splits on the exact text you give, not on a regular expression.
+- `js_string` also escapes `'` and `` ` ``.
+- `jwt` signs your JSON exactly as typed, even if it is invalid.
+- Classical ciphers such as `rail_fence_encrypt` keep spaces and capitals.
+- `arithmetic` keeps decimals.
+- `increment_var` and the `context_` tags need no permission. Extra permission arguments are ignored.
+
+**Not included yet**
+
+| Kind | Tags |
+|---|---|
+| Code, files and network | `python` `javascript` `java` `groovy` `ai` `system` `read_file` `read_url`, custom tags, the tag store |
+| Compression | `brotli_compress` `brotli_decompress` `bzip2_compress` `bzip2_decompress` |
+| Hashes | `md2` `md4` `sm3` `tiger` `whirlpool` `gost3411` `ripemd128` `ripemd256` `ripemd320` `skein_...` |
+| Cipher tools | `affine_...` `substitution_...` `xor_getkey` `guess_key_length` `index_of_coincidence` `is_like_english` |
+| Conversion | `charset_convert` `json_parse` `chunked_dec2hex` `unicode_alternatives` `php_non_alpha` `auto_decode_partial` `auto_decode_no_decrypt` |
+| Other | `check` `random_unicode` `random_hex_mixed`, fake data (`fake_...`), AES with `CFB8` |
+
+Tag Automator and Jigsaw Mode are not included either. Tags that are not supported get a wavy underline in Replay.
 
 ## Build from source
 
@@ -199,7 +238,7 @@ Install `dist/tagvertor-<version>.zip` as described in [Install](#install).
 | `pnpm watch` | Rebuild on change, for Caido's DevTools plugin |
 | `pnpm docs:tags` | Regenerate `docs/TAGS.md` |
 
-The conversion engine is in `packages/shared`, the part that rewrites requests is in `packages/backend`, and the interface is in `packages/frontend`. To release, set the version in `caido.config.ts` and `package.json`, add it to `CHANGELOG.md`, then push a tag with the same number, such as `0.1.1`. GitHub builds, signs and publishes it.
+The conversion engine is in `packages/shared`, the part that rewrites requests is in `packages/backend`, and the interface is in `packages/frontend`. To release, set the version in `caido.config.ts` and `package.json`, add it to `CHANGELOG.md`, then push a tag with the same number, such as `0.1.2`. GitHub builds, signs and publishes it.
 
 ## Credits
 

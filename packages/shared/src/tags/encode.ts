@@ -114,13 +114,19 @@ const SIMPLE_ESCAPES: Record<string, string> = {
   b: "\b",
   f: "\f",
   v: "\v",
-  "0": "\0",
 };
 
 export function unescapeJs(text: string): string {
   return text.replace(
-    /\\(?:u\{([0-9a-fA-F]{1,6})\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([\s\S]))/g,
-    (whole, brace?: string, u?: string, x?: string, char?: string) => {
+    /\\(?:u\{([0-9a-fA-F]{1,6})\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|([0-3][0-7]{0,2}|[4-7][0-7]?)|([\s\S]))/g,
+    (
+      whole,
+      brace?: string,
+      u?: string,
+      x?: string,
+      octal?: string,
+      char?: string,
+    ) => {
       if (brace !== undefined) {
         const code = parseInt(brace, 16);
         return code > 0x10ffff ? whole : String.fromCodePoint(code);
@@ -128,6 +134,7 @@ export function unescapeJs(text: string): string {
       const digits = u ?? x;
       if (digits !== undefined)
         return String.fromCharCode(parseInt(digits, 16));
+      if (octal !== undefined) return String.fromCharCode(parseInt(octal, 8));
       return SIMPLE_ESCAPES[char ?? ""] ?? char ?? "";
     },
   );
@@ -136,9 +143,26 @@ export function unescapeJs(text: string): string {
 const escapeCss = (width: number) =>
   onText((t) =>
     codePoints(t)
-      .map((c) => "\\" + hex(c, width))
+      .map((c) =>
+        /[ -/;-@[-`{-~]/.test(String.fromCodePoint(c))
+          ? "\\" + String.fromCodePoint(c)
+          : "\\" + hex(c, width).toUpperCase(),
+      )
       .join(""),
   );
+
+/** Everything except ASCII letters and digits becomes an entity. */
+const entities = (nameOf: (code: number) => string | undefined) =>
+  onText((t) =>
+    codePoints(t)
+      .map((c) =>
+        /[A-Za-z0-9]/.test(String.fromCodePoint(c))
+          ? String.fromCodePoint(c)
+          : `&${nameOf(c) ?? `#${c}`};`,
+      )
+      .join(""),
+  );
+export const html5Entities = entities((c) => CODE_TO_ENTITY.get(c));
 
 const jsonEscape = onText((t) => JSON.stringify(t).slice(1, -1));
 const jsonUnescape = onText((t) => {
@@ -158,7 +182,7 @@ enc.add(
   "urlencode",
   "URL encode, spaces become +",
   (s) => percent(s, /[A-Za-z0-9_.*\- ]/).replace(/ /g, "+"),
-  { example: "<@urlencode>a b&c</@urlencode>" },
+  { aliases: ["burp_urlencode"], example: "<@urlencode>a b&c</@urlencode>" },
 );
 enc.add(
   "urlencode_not_plus",
@@ -169,24 +193,16 @@ enc.add(
 enc.add("urlencode_all", "URL encode every byte", (s) => percent(s, /(?!)/));
 enc.add(
   "html_entities",
-  "HTML encode < > & \" '",
-  (s) =>
-    s.replace(/[<>&"']/g, (c) =>
-      c === "'" ? "&#39;" : `&${CODE_TO_ENTITY.get(c.charCodeAt(0))};`,
-    ),
+  "HTML encode everything except letters and digits",
+  entities((c) =>
+    [34, 38, 60, 62].includes(c) ? CODE_TO_ENTITY.get(c) : undefined,
+  ),
   { example: "<@html_entities><b></@html_entities>" },
 );
 enc.add(
   "html5_entities",
   "HTML encode using named entities such as &lpar;",
-  onText((t) =>
-    codePoints(t)
-      .map((c) => {
-        const name = CODE_TO_ENTITY.get(c);
-        return name === undefined ? String.fromCodePoint(c) : `&${name};`;
-      })
-      .join(""),
-  ),
+  html5Entities,
   { example: "<@html5_entities>alert(1)</@html5_entities>" },
 );
 enc.add(
@@ -227,24 +243,22 @@ enc.add(
 );
 enc.add("sql_hex", "SQL hex literal 0x74657374", (s) => "0x" + toHex(s));
 enc.add("hex_escapes", "\\x61 escapes", (s) =>
-  s.replace(/[\s\S]/g, (c) => "\\x" + hex(c.charCodeAt(0), 2)),
+  s.replace(/[\s\S]/g, (c) => "\\x" + hex(c.charCodeAt(0), 2).toUpperCase()),
 );
 enc.add(
   "unicode_escapes",
   "\\u0061 escapes",
   onText((t) =>
     codeUnits(t)
-      .map((c) => "\\u" + hex(c, 4))
+      .map((c) => "\\u" + hex(c, 4).toUpperCase())
       .join(""),
   ),
 );
 enc.add("octal_escapes", "\\141 escapes", (s) =>
-  s.replace(
-    /[\s\S]/g,
-    (c) => "\\" + c.charCodeAt(0).toString(8).padStart(3, "0"),
-  ),
+  s.replace(/[\s\S]/g, (c) => "\\" + c.charCodeAt(0).toString(8)),
 );
-enc.add("css_escapes", "CSS escapes \\000061", escapeCss(6));
+enc.add("css_escapes", "Short CSS escapes \\61", escapeCss(0));
+enc.add("css_escapes6", "Six-digit CSS escapes \\000061", escapeCss(6));
 enc.add(
   "js_string",
   "Escape for a JavaScript string",
@@ -306,10 +320,13 @@ enc.add("php_chr", "PHP chr() concatenation", (s) =>
     .join("."),
 );
 enc.add(
-  "powershell_encode",
+  "powershell",
   "Base64 of UTF-16LE, for powershell -EncodedCommand",
   (s) => base64Encode(utf16(utf8DecodeStrict(s) ?? s, true)),
-  { example: "<@powershell_encode>whoami</@powershell_encode>" },
+  {
+    aliases: ["powershell_encode"],
+    example: "<@powershell>whoami</@powershell>",
+  },
 );
 for (const [name, le] of [
   ["charset_UTF-16LE", true],
@@ -380,6 +397,7 @@ dec.add("d_base58", "Base58 decode", base58Decode, {
   example: "<@d_base58>3yZe7d</@d_base58>",
 });
 dec.add("d_url", "URL decode, + becomes a space", (s) => urlDecode(s), {
+  aliases: ["d_burp_url"],
   example: "<@d_url>a%20b%26c</@d_url>",
 });
 dec.add("d_html_entities", "HTML entity decode", onText(decodeEntities), {
@@ -419,10 +437,14 @@ dec.add(
   "d_css_escapes",
   "Undo CSS escapes",
   onText((t) =>
-    t.replace(/\\([0-9a-f]{1,6})\s?/gi, (whole, h: string) => {
-      const code = parseInt(h, 16);
-      return code > 0x10ffff ? whole : String.fromCodePoint(code);
-    }),
+    t.replace(
+      /\\(?:([0-9a-f]{1,6})\s?|([^\r\n]))/gi,
+      (whole, h?: string, char?: string) => {
+        if (h === undefined) return char ?? "";
+        const code = parseInt(h, 16);
+        return code > 0x10ffff ? whole : String.fromCodePoint(code);
+      },
+    ),
   ),
   { example: "<@d_css_escapes>\\000061</@d_css_escapes>" },
 );

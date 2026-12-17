@@ -1,7 +1,7 @@
-import { type Bin, utf8Decode, utf8Encode } from "../bytes";
-import type { ArgSpec, ArgValue, Category, TagContext, TagDef } from "../types";
+import { utf8Decode, utf8Encode } from "../bytes";
+import type { ArgSpec, ArgValue, Category, TagDef } from "../types";
 
-type Run = (input: Bin, args: ArgValue[], ctx: TagContext) => Bin;
+type Run = TagDef["run"];
 
 export const str = (name: string, value = ""): ArgSpec => ({
   name,
@@ -25,14 +25,18 @@ export function tagsFor(category: Category) {
     name: string,
     description: string,
     run: Run,
-    opts: { args?: ArgSpec[]; example?: string; selfClosing?: boolean } = {},
+    opts: Partial<
+      Pick<TagDef, "args" | "example" | "selfClosing" | "aliases" | "adapt">
+    > = {},
   ) => {
     const selfClosing = opts.selfClosing ?? false;
     const args = opts.args ?? [];
     tags.push({
       name,
+      aliases: opts.aliases ?? [],
       category,
       description,
+      adapt: opts.adapt,
       args,
       selfClosing,
       run,

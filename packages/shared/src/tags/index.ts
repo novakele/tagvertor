@@ -4,18 +4,27 @@ import { cryptoTags } from "./crypto";
 import { dynamicTags, variableTag } from "./dynamic";
 import { encodeTags } from "./encode";
 import { textTags } from "./text";
+import { webTags } from "./web";
 
 export const TAGS: TagDef[] = [
   ...encodeTags,
+  ...webTags,
   ...cryptoTags,
   ...textTags,
   ...dynamicTags,
 ];
 
-const byName = new Map(TAGS.map((tag) => [tag.name, tag]));
+const byName = new Map(
+  TAGS.flatMap((tag) => [tag.name, ...tag.aliases].map((n) => [n, tag])),
+);
 
 export function findTag(name: string): TagDef | undefined {
-  return byName.get(name) ?? variableTag(name);
+  return (
+    byName.get(name) ??
+    variableTag(name) ??
+    // Hackvertor allows a number after any name: <@base64_1>.
+    byName.get(name.replace(/_\d+$/, ""))
+  );
 }
 
 const literal = (value: string | number | boolean) =>
