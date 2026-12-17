@@ -92,7 +92,7 @@ Open **Tagvertor** in the sidebar, then **Setup** (1). Type a host (2) and click
 
    ![The Screenshot window with a preview of the image](docs/images/screenshot.png)
 
-The image shows both requests as they are on screen, plus any text you would have to scroll to see. It starts in Caido's colours. **Light, for printing** gives dark text on white, and **Frame** removes the window around the requests if your report has its own. Everything is made inside Caido: nothing is uploaded.
+The image shows both requests as they are on screen, plus any text you would have to scroll to see. It starts in Caido's colours. **Light** gives dark text on white, which saves ink when printing, and **Frame** removes the window around the requests if your report has its own. Everything is made inside Caido: nothing is uploaded.
 
 **Copy** is greyed out if Caido is not opened on `localhost` or over HTTPS, because browsers do not allow it. Use **Save** instead.
 

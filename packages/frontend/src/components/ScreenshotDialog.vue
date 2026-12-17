@@ -28,7 +28,7 @@ const emit = defineEmits<{ frame: [frame: boolean] }>();
 
 const SCHEMES: { id: Scheme; label: string; icon: string }[] = [
   { id: "dark", label: "Dark", icon: "fas fa-moon" },
-  { id: "light", label: "Light, for printing", icon: "fas fa-sun" },
+  { id: "light", label: "Light", icon: "fas fa-sun" },
 ];
 // Always starts like Caido, so a choice made for one report is not forgotten.
 const scheme = ref<Scheme>(caidoScheme());
