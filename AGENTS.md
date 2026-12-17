@@ -92,7 +92,7 @@ Unit tests cannot catch SDK behaviour, so check interface and request changes in
 2. Run a small local server that returns what it receives.
 3. Send from Replay and compare the server's copy with the Sent tab. Test edited but unsent requests, a host that is not enabled, a project switch, and a **Caido restart**: tags must still be converted and saved variables must still be there.
 
-Tested on Linux and Windows 11. Not tested so far: the desktop app and macOS. Caido 0.60.1 sent HTTP/1.1 even to a server that supports HTTP/2.
+Tested on Linux and Windows 11, including the Windows desktop app. Not tested so far: macOS, and the desktop app on Linux. Caido 0.60.1 sent HTTP/1.1 even to a server that supports HTTP/2.
 
 ## README images
 

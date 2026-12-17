@@ -5,7 +5,7 @@ What is planned for Tagvertor, in order. There are no dates, and the order can c
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"lineColor": "#888888", "textColor": "#111111", "cScale0": "#f0a04b", "cScaleLabel0": "#111111", "cScaleInv0": "#888888", "cScale1": "#7cc4a4", "cScaleLabel1": "#111111", "cScaleInv1": "#888888", "cScale2": "#8db8e8", "cScaleLabel2": "#111111", "cScaleInv2": "#888888", "cScale3": "#c9c9c9", "cScaleLabel3": "#111111", "cScaleInv3": "#888888"}}}%%
 timeline
-    Next - Reliability : Export and import variables : Tests on macOS and the desktop app
+    Next - Reliability : Export and import variables : Tests on macOS
     Then - Daily use : Your own tags : Favourite and recent tags : Converter to Replay : Variables per project
     Later - More tags : Charsets and JSON : Brotli : More hashes : JWT with RSA and ECDSA keys
     If requested : Conditions : Fake data : Classical cipher tools
@@ -16,7 +16,7 @@ timeline
 | Change | Why it helps |
 |---|---|
 | Export and import variables and enabled hosts | Updating can mean uninstalling first, which loses them today |
-| Test on macOS and in the desktop app | So far, tested on Linux and Windows, in the browser |
+| Test on macOS | So far, tested on Linux and Windows, in the browser and the Windows desktop app |
 | Run every recorded test case in a real Caido before each release | Done by hand today |
 
 ## Then: daily use
