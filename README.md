@@ -1,0 +1,208 @@
+# Tagvertor
+
+[Hackvertor](https://github.com/hackvertor/hackvertor)-style tags for [Caido](https://caido.io). Write `<@base64>hello</@base64>` in a request and the server receives `aGVsbG8=`. You keep editing the readable version.
+
+![Select text, insert a base64 tag, and send the request](docs/images/demo.gif)
+
+- [Install](#install)
+- [Convert your first request](#convert-your-first-request)
+- [See what will be sent](#see-what-will-be-sent)
+- [Everyday use](#everyday-use)
+- [Recipes](#recipes)
+- [Something is not working](#something-is-not-working)
+- [All tags](docs/TAGS.md)
+
+## Install
+
+You need Caido. Tagvertor was tested on version 0.60.1.
+
+1. Download `tagvertor-<version>.zip` from the [Releases page](https://git.breakme.ca/reparationlanglois/tagvertor/releases). **Do not unzip it.**
+2. In Caido, open **Plugins** in the left sidebar (1), then click **Install Package** (2) and choose the zip.
+
+   ![The Plugins page, with the sidebar entry and the Install Package button marked](docs/images/install.png)
+
+3. Open the **Installed** tab. Tagvertor should be listed, and a **Tagvertor** entry appears at the bottom of the left sidebar.
+
+   ![Tagvertor in the list of installed plugins](docs/images/installed.png)
+
+No release yet, or you want the latest code? [Build the zip yourself](#build-from-source).
+
+## Convert your first request
+
+Tagvertor only touches requests to **hosts you enable**. Until you enable one, tags are sent exactly as you typed them.
+
+1. Open a request in **Replay**.
+2. Select the text you want to encode.
+3. Click **Insert tag**, next to **Send**.
+4. The first time, the window says that tags to this host are not converted yet. Click **Enable this host**.
+5. Type part of a tag name, such as `base64`. The bottom of the window previews the result. Press <kbd>Enter</kbd>.
+6. Click **Send**.
+
+The animation at the top of this page shows these steps.
+
+### Enable hosts ahead of time
+
+Open **Tagvertor** in the sidebar, then **Setup** (1). Type a host (2) and click **Enable host** (3).
+
+![The Setup tab with the host field and the Enable host button marked](docs/images/setup.png)
+
+| You type | What is converted |
+|---|---|
+| `shop.example.com` | That host, on any port |
+| `*.example.com` | Every subdomain, but **not** `example.com` itself |
+| `*` (the **Enable every host** button) | Everything. Read the warning below first |
+
+> [!WARNING]
+> Enabled hosts are converted for Replay, Automate **and your proxied browser**. With every host enabled, any page you visit could put tags in its own requests, for example `<@get_token/>` to read one of your variables. Enable only your targets.
+
+## See what will be sent
+
+**Before sending, one tag:** hover over it in Replay.
+
+**Before sending, the whole request:** turn on the Tagvertor view. You only do this once.
+
+1. In Replay, click **+** next to **Pretty** and **Raw**.
+
+   ![The + button next to the Pretty and Raw views](docs/images/viewmode-1.png)
+
+2. Tick **Tagvertor** and close the window.
+
+   ![The list of view modes with the Tagvertor checkbox](docs/images/viewmode-2.png)
+
+3. Click the new **Tagvertor** view to see the converted request. Random values and timestamps will differ in the real one.
+
+   ![The Tagvertor view showing the converted request](docs/images/viewmode-3.png)
+
+**After sending:** open **Tagvertor → Sent**. It compares what you wrote with what the server received.
+
+![The Sent tab with the original and converted request side by side](docs/images/sent.png)
+
+> [!NOTE]
+> Caido's own HTTP History and Replay keep the request **as you typed it**, tags included. That is normal. The Sent tab is where you see the real one.
+
+## Everyday use
+
+### Insert tags
+
+| How | Where |
+|---|---|
+| **Insert tag** button | Replay toolbar |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>H</kbd> | Any editable request |
+| Right-click → **Plugins → Tagvertor** | Any request |
+| Type it yourself | Known tags are highlighted; misspelled ones get a wavy underline |
+
+![The right-click menu opened at Plugins, then Tagvertor](docs/images/menu.png)
+
+The right-click menu also has:
+
+- **Convert selected tags now** replaces the tags with their result in the editor.
+- **Decode selection** works out the encoding (URL, HTML, hex, Base64, escapes) and shows the decoded text. It also works on responses.
+- **Open in Tagvertor** sends the selection to the converter.
+
+### Convert text without sending anything
+
+Open **Tagvertor → Convert**. Click a tag to wrap the selected text, or all of it if nothing is selected.
+
+![Wrapping a payload in base64 and then URL encoding](docs/images/converter.gif)
+
+### Reuse tokens and keys
+
+Save a value in **Tagvertor → Variables**, then use `<@get_name/>` in any request. When a token expires, change it in one place.
+
+![The Variables tab with a saved token](docs/images/variables.png)
+
+Values are stored unencrypted on the machine that runs Caido.
+
+### Tag syntax
+
+| Form | Example |
+|---|---|
+| Around text | `<@base64>hello</@base64>` |
+| With arguments | `<@hmac_sha256('key')>hello</@hmac_sha256>` |
+| No content needed | `<@uuid/>` |
+| Nested, innermost first | `<@urlencode><@base64>hello</@base64></@urlencode>` |
+| Tag inside an argument | `<@hmac_sha256('<@get_key/>')>hello</@hmac_sha256>` |
+
+Text arguments go in single or double quotes. Tag names are case-sensitive. [See all tags](docs/TAGS.md).
+
+## Recipes
+
+**Sign the request body.** `context_body` is the body after its own tags were converted, so the signature matches what is sent:
+
+```http
+X-Signature: <@hmac_sha256('my-key')><@context_body/></@hmac_sha256>
+```
+
+**Sign a fresh JWT on every send:**
+
+```http
+Authorization: Bearer <@jwt('HS256','secret')>{"sub":"admin","iat":<@timestamp/>}</@jwt>
+```
+
+**Use the same random value twice:**
+
+```http
+X-Id: <@set_id><@uuid/></@set_id><@get_id/>
+X-Id-Copy: <@get_id/>
+```
+
+**Send a new number each time:** `<@increment_var('order',1000)/>` sends 1000, then 1001, and so on.
+
+**Encode Automate payloads.** Put the placeholder inside the tag, for example `<@base64>§admin§</@base64>`, where `§` marks the placeholder you set with the **+** button. Then open Automate's **Preprocessors** tab and remove **URL Encode** if you do not want it: it runs before the tag and would encode the payload twice.
+
+**Send a one-time code:** `<@totp('JBSWY3DPEHPK3PXP')/>`
+
+## Something is not working
+
+| What you see | What to do |
+|---|---|
+| The server receives `<@base64>...` | The host is not enabled. Check **Tagvertor → Setup**. `*.example.com` does not cover `example.com`. |
+| HTTP History still shows tags | Normal. Open **Tagvertor → Sent** to see the converted request. |
+| "Tag sent without converting" | The message names the tag and the reason. Failed and misspelled tags are sent as typed. |
+| A tag has a wavy underline | Tagvertor does not know that name. Check the spelling in the [tag list](docs/TAGS.md). |
+| **Install Package** is greyed out | You reached your Caido plan's plugin limit, shown at the top of the Plugins page. Guests can install one plugin. Remove another plugin or sign in. |
+| Automate payloads are encoded twice | Remove the **URL Encode** preprocessor in Automate. |
+| The browser's URL bar does not convert tags | Browsers encode `<` in addresses. Put the tag in Replay instead. |
+| `Content-Length` is wrong | Tagvertor corrects it only if it was right before conversion, so request smuggling tests keep their wrong length. Caido has its own setting for this in Replay's gear menu. |
+| `AES` output looks broken | It is raw bytes. Wrap it: `<@base64><@aes_encrypt(...)>...</@aes_encrypt></@base64>`. |
+
+**To update:** install the new zip the same way. If **Install Package** is greyed out, uninstall Tagvertor first. Uninstalling removes your enabled hosts, so add them again, and write down your variables before you do it.
+
+## Compared with Hackvertor
+
+Tag names and argument order follow Hackvertor's documentation, so most payloads can be pasted as they are. This is a new implementation, not a translation of the Java code, and it is not affiliated with Hackvertor or Caido.
+
+Not included yet:
+
+- Custom tags and code execution (`python`, `javascript`, `system`, `read_file`...)
+- `check` conditions with `&&` and `||`
+- Tag Automator, Jigsaw Mode, the tag store and AI tags
+- Brotli and bzip2, fake data, and less common hashes such as Whirlpool, Tiger and Skein
+
+## Build from source
+
+You need Node 22 or later and pnpm 10.20.0. With [mise](https://mise.jdx.dev), `mise install` gets both.
+
+```bash
+git clone https://git.breakme.ca/reparationlanglois/tagvertor.git
+cd tagvertor
+pnpm install
+pnpm build
+```
+
+Install `dist/tagvertor-<version>.zip` as described in [Install](#install).
+
+| Command | Purpose |
+|---|---|
+| `pnpm test` | Run the engine tests |
+| `pnpm typecheck` and `pnpm lint` | Check the code |
+| `pnpm watch` | Rebuild on change, for Caido's DevTools plugin |
+| `pnpm docs:tags` | Regenerate `docs/TAGS.md` |
+
+The conversion engine is in `packages/shared`, the part that rewrites requests is in `packages/backend`, and the interface is in `packages/frontend`. Pushing a `v*` tag builds the zip and publishes it as a release.
+
+## Credits
+
+The tag idea and syntax come from [Hackvertor](https://github.com/hackvertor/hackvertor) by Gareth Heyes. Hashing and AES use [noble](https://paulmillr.com/noble/), and compression uses [fflate](https://github.com/101arrowz/fflate). See [third-party notices](THIRD_PARTY_NOTICES.md).
+
+[MIT licence](LICENSE). Use it only on systems you are allowed to test.
