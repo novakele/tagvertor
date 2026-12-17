@@ -50,6 +50,8 @@ The backend and frontend import the **built** `packages/shared/dist`. Run `pnpm 
 
 Hackvertor's documentation is wrong in several places (`if_regex`, `substring`, `set_name`, `aes_encrypt`...), so do not trust it for results. `packages/shared/test/hackvertor.json` holds input and output pairs recorded by **running** version 2.2.70, and the tests compare ours with them. To add some, run its jar with Java 21, calling `burp.hv.Hackvertor.convert` from a small class outside this repo. That is fine under the rule above: run it, do not read or copy how it works.
 
+`python.json` does the same with results from Python's standard library, for random text and binary input. Unit tests run in Node, but the plugin runs in QuickJS: before a release, send the cases from both files through a real Caido and compare the bytes received.
+
 We differ on purpose where Hackvertor prints an error or nothing: we keep the tag and report an issue. The README lists the other differences.
 
 ### Add a tag

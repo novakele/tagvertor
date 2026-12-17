@@ -3,11 +3,13 @@ import { deflateRawSync, gunzipSync, inflateRawSync, inflateSync } from "node:zl
 import { describe, expect, it } from "vitest";
 
 import hackvertor from "./hackvertor.json";
+import python from "./python.json";
 
 import {
   base64Encode, binToBytes, convert, convertRequest, memoryVariables, parse,
   TAGS, tagSnippet, utf8Decode, utf8Encode,
 } from "../src";
+import { totp } from "../src/tags/crypto";
 import { formatDate } from "../src/tags/dynamic";
 
 const run = (text: string, vars?: Record<string, string>) => {
@@ -314,4 +316,61 @@ describe("dates", () => {
     expect(formatDate(format, at, offset)).toBe(expected);
   });
   it("refuses letters it does not support", () => expect(() => formatDate("w", at, 0)).toThrow("unknown date letter"));
+});
+
+/** python.json holds results computed with Python's standard library. All values are hex. */
+describe("same output as Python", () => {
+  const bin = (h: string) => Buffer.from(h, "hex").toString("latin1");
+  const cases = new Map<string, [string, string][]>();
+  for (const [name, input, expected] of python as [string, string, string][])
+    cases.set(name, [...(cases.get(name) ?? []), [input, expected]]);
+  it.each([...cases])("%s", (_, list) => {
+    for (const [input, expected] of list) {
+      const r = convert(bin(input));
+      expect(r.issues).toEqual([]);
+      expect(Buffer.from(r.output, "latin1").toString("hex")).toBe(expected);
+    }
+  });
+});
+
+describe("tags checked another way", () => {
+  it("js_string is safe in every kind of JavaScript string", () => {
+    const text = "a\\b'\"`é\n\r\t/";
+    const escaped = out(`<@js_string>${text}</@js_string>`);
+    for (const q of ["'", '"', "`"]) expect(new Function(`return ${q}${escaped}${q}`)()).toBe(text);
+  });
+  it("totp matches RFC 6238", () => {
+    const key = (n: number) => out(`<@base32>${"1234567890".repeat(7).slice(0, n)}</@base32>`);
+    expect(totp(key(20), 8, 30, "SHA1", 59_000)).toBe("94287082");
+    expect(totp(key(32), 8, 30, "SHA256", 1111111109_000)).toBe("68084774");
+    expect(totp(key(64), 8, 30, "SHA512", 20000000000_000)).toBe("47863826");
+  });
+  it("rotN_bruteforce lists every rotation", () => {
+    const lines = out("<@rotN_bruteforce>aZ</@rotN_bruteforce>").split("\n");
+    expect(lines).toHaveLength(25);
+    expect([lines[0], lines[12], lines[24]]).toEqual(["1=bA", "13=nM", "25=zY"]);
+  });
+  it("context_request has the headers as typed and the converted body", () => {
+    const head = "POST / HTTP/1.1\r\nHost: h\r\nA: <@base64><@context_request/></@base64>\r\n\r\n";
+    const r = convertRequest(`${head}<@hex>a</@hex>`, { host: "h", port: 80, tls: false });
+    const seen = Buffer.from(/A: (\S+)/.exec(r.output)?.[1] ?? "", "base64").toString();
+    expect(seen).toBe(`${head}61`);
+  });
+  it("random tags use the right characters and length, and change each time", () => {
+    for (const [name, set] of [
+      ["num", "0-9"], ["hex", "0-9a-f"], ["alpha_lower", "a-z"], ["alpha_upper", "A-Z"], ["alpha_mixed", "a-zA-Z"],
+      ["alphanum_lower", "a-z0-9"], ["alphanum_upper", "A-Z0-9"], ["alphanum_mixed", "a-zA-Z0-9"],
+    ]) {
+      const value = out(`<@random_${name}(5000)/>`);
+      expect(value).toMatch(new RegExp(`^[${set}]{5000}$`));
+      expect(new Set(value).size).toBe([..."0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter((c) => new RegExp(`[${set}]`).test(c)).length);
+    }
+    const ids = new Set(Array.from({ length: 200 }, () => out("<@uuid/>")));
+    expect(ids.size).toBe(200);
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+  it("timestamps are the current time", () => {
+    expect(Math.abs(Number(out("<@timestamp/>")) * 1000 - Date.now())).toBeLessThan(2000);
+    expect(Math.abs(Number(out("<@timestamp_ms/>")) - Date.now())).toBeLessThan(2000);
+  });
 });

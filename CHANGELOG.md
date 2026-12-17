@@ -29,6 +29,7 @@ Results now match Hackvertor. Its documentation differs from what it really does
 - `convert_base` takes a separator first. The form with two numbers still works
 - `if_regex` and `if_not_regex` with two arguments now work as in Hackvertor
 - `jwt_verify` prints `1` or `0`
+- `utf7` encodes neighbouring characters together, which also fixes emoji
 - Escapes use capital hex digits, `octal_escapes` has no leading zeros, and `dec2hex` prints at least two digits
 
 ## [0.1.1]

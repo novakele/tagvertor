@@ -292,13 +292,22 @@ enc.add(
   "UTF-7; characters matching the pattern stay as they are",
   (s, [keep]) => {
     const skip = new RegExp(`^(?:${String(keep)})$`);
-    return utf8Encode(
-      (utf8DecodeStrict(s) ?? s).replace(/[\s\S]/g, (c) =>
-        skip.test(c)
-          ? c
-          : "+" + base64Encode(utf16(c, false)).replace(/=+$/, "") + "-",
-      ),
-    );
+    let out = "";
+    let run = "";
+    // Encode neighbours together, so both halves of an emoji stay in one block.
+    const flush = () => {
+      if (run !== "")
+        out += `+${base64Encode(utf16(run, false)).replace(/=+$/, "")}-`;
+      run = "";
+    };
+    for (const c of (utf8DecodeStrict(s) ?? s).split("")) {
+      if (skip.test(c)) {
+        flush();
+        out += c;
+      } else run += c;
+    }
+    flush();
+    return utf8Encode(out);
   },
   { args: [str("keep", "[\\s\\S]")], example: "<@utf7('[a-z]')><b></@utf7>" },
 );
