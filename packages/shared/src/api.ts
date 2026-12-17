@@ -32,5 +32,6 @@ export type SentRecord = {
 
 export type BackendEventMap = {
   "tagvertor:sent": (record: SentRecord) => void;
+  "tagvertor:sent-cleared": () => void;
   "tagvertor:variables": (variables: Variable[]) => void;
 };

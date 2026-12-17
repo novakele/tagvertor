@@ -111,7 +111,7 @@ Save a value in **Tagvertor → Variables**, then use `<@get_name/>` in any requ
 
 ![The Variables tab with a saved token](docs/images/variables.png)
 
-Values are stored unencrypted on the machine that runs Caido.
+Variables are shared by all your projects and stored unencrypted on the machine that runs Caido. Delete a client's tokens when you finish working for them.
 
 ### Tag syntax
 
@@ -199,7 +199,7 @@ Install `dist/tagvertor-<version>.zip` as described in [Install](#install).
 | `pnpm watch` | Rebuild on change, for Caido's DevTools plugin |
 | `pnpm docs:tags` | Regenerate `docs/TAGS.md` |
 
-The conversion engine is in `packages/shared`, the part that rewrites requests is in `packages/backend`, and the interface is in `packages/frontend`. Pushing a `v*` tag builds the zip and publishes it as a release.
+The conversion engine is in `packages/shared`, the part that rewrites requests is in `packages/backend`, and the interface is in `packages/frontend`. On GitHub, the **Release** workflow builds, signs and publishes the version set in `caido.config.ts`.
 
 ## Credits
 

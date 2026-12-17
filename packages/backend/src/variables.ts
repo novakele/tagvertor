@@ -15,19 +15,11 @@ export function listVariables(): Variable[] {
   return [...variables.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const database = async (sdk: BackendSDK) => {
-  const db = await sdk.meta.db();
-  await db.exec(
-    "CREATE TABLE IF NOT EXISTS variables (name TEXT PRIMARY KEY, value TEXT NOT NULL)",
-  );
-  return db;
-};
-
 /** Writes run one after another so the last value always wins. */
 let queue: Promise<void> | undefined;
 
 async function write(sdk: BackendSDK, name: string) {
-  const db = await database(sdk);
+  const db = await sdk.meta.db();
   const current = variables.get(name);
   if (current?.persistent === true) {
     const insert = await db.prepare(
@@ -55,7 +47,10 @@ async function changed(sdk: BackendSDK, name: string, save: boolean) {
 }
 
 export async function loadVariables(sdk: BackendSDK) {
-  const db = await database(sdk);
+  const db = await sdk.meta.db();
+  await db.exec(
+    "CREATE TABLE IF NOT EXISTS variables (name TEXT PRIMARY KEY, value TEXT NOT NULL)",
+  );
   const select = await db.prepare("SELECT name, value FROM variables");
   for (const row of await select.all<{ name: string; value: string }>()) {
     variables.set(row.name, { ...row, persistent: true });

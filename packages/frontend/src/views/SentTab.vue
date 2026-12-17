@@ -17,7 +17,13 @@ const listener = sdk.backend.onEvent("tagvertor:sent", (record) => {
   records.value = [record, ...records.value].slice(0, 100);
 });
 onMounted(async () => (records.value = await sdk.backend.getSent()));
-onUnmounted(() => listener.stop());
+const cleared = sdk.backend.onEvent("tagvertor:sent-cleared", () => {
+  records.value = [];
+});
+onUnmounted(() => {
+  listener.stop();
+  cleared.stop();
+});
 
 const clear = async () => {
   await sdk.backend.clearSent();
@@ -32,7 +38,7 @@ const firstLine = (record: SentRecord) => record.before.split("\r\n")[0];
       <div class="flex items-center">
         <span class="flex-1 text-fg-muted">
           The last 100 requests that contained tags, exactly as they left Caido.
-          Kept until Caido restarts.
+          Kept until you switch projects or restart Caido.
         </span>
         <Button
           label="Clear"

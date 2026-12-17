@@ -47,8 +47,8 @@ const tagFor = (variable: Variable) => `<@get_${variable.name}/>`;
       <h2 class="text-heading">Variables</h2>
       <p class="text-fg-muted">
         Store a token or key once, then use it in any request with
-        <code class="font-mono">&lt;@get_name/&gt;</code>. Values are saved
-        unencrypted on the Caido host.
+        <code class="font-mono">&lt;@get_name/&gt;</code>. All projects share
+        them, and they are saved unencrypted on the Caido host.
       </p>
     </div>
     <form class="flex gap-2" @submit.prevent="save">

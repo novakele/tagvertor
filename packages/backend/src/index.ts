@@ -88,5 +88,11 @@ export async function init(sdk: BackendSDK) {
     }
   });
 
+  // Requests belong to the project they were sent from.
+  sdk.events.onProjectChange((projectSdk) => {
+    clearSent();
+    projectSdk.api.send("tagvertor:sent-cleared");
+  });
+
   await loadVariables(sdk);
 }

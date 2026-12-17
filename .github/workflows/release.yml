@@ -1,0 +1,59 @@
+# Publishes the version in caido.config.ts, signed for the Caido store.
+# Needs the PRIVATE_KEY secret and "Immutable releases" turned on in the settings.
+name: Release
+
+on:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    uses: ./.github/workflows/validate.yml
+
+  release:
+    needs: validate
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      - name: Sign package
+        working-directory: dist
+        env:
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+        run: |
+          if [ -z "$PRIVATE_KEY" ]; then
+            echo "Add the PRIVATE_KEY secret first: the store only accepts signed packages."
+            exit 1
+          fi
+          (umask 077 && printf '%s\n' "$PRIVATE_KEY" > "$RUNNER_TEMP/key.pem")
+          openssl pkeyutl -sign -inkey "$RUNNER_TEMP/key.pem" -rawin -in plugin_package.zip -out plugin_package.zip.sig
+          rm "$RUNNER_TEMP/key.pem"
+
+      - name: Read version and changelog
+        id: meta
+        run: |
+          VERSION=$(unzip -p dist/plugin_package.zip manifest.json | jq -r .version)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          awk -v heading="## [$VERSION]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "CHANGELOG.md has no entry for $VERSION."
+            exit 1
+          fi
+
+      - name: Create release
+        uses: caido/action-release@v1
+        with:
+          tag: ${{ steps.meta.outputs.version }}
+          commit: ${{ github.sha }}
+          bodyFile: release-notes.md
+          artifacts: "dist/plugin_package.zip,dist/plugin_package.zip.sig"
+          immutableCreate: true

@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.1.0
+## [0.1.1]
+
+- The Sent tab is cleared when you switch projects, so requests never show up in another project
+- Signed releases for the Caido store
+
+## [0.1.0]
 
 First version.
 
