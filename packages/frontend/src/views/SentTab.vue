@@ -80,13 +80,14 @@ const scrollbar = (() => {
  * is only as wide as its longest line, so the two requests stay close.
  */
 const textStyle = computed(() => {
+  // A percentage here would be ignored when the box's width is worked out.
   const limit =
     columns.value === 0
-      ? "100%"
-      : `min(calc(${columns.value + 0.5}ch + ${scrollbar}px), 100%)`;
+      ? undefined
+      : `calc(${columns.value + 0.5}ch + ${scrollbar}px)`;
   return layout.value === "side"
     ? { width: "fit-content", maxWidth: limit, scrollbarGutter: "stable" }
-    : { width: limit, scrollbarGutter: "stable" };
+    : { width: limit ?? "100%", scrollbarGutter: "stable" };
 });
 
 const shotFrame = ref(stored?.shotFrame !== false);
