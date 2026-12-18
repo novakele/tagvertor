@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+- **New layout**, shared with BetterScreenshot: settings in a panel on the left, in groups, each choice a switch. Convert lists the tags on the left; Variables has its form on the left and shows the tag as you type a name; Setup is grouped into Hosts, Every host and Back up and restore
+- **Sent**: Layout, **Pane size**, Focus, **Headers…**, Line numbers and Columns in the left panel. Pane size **Match** (default) gives both requests the same height side by side and the same width stacked; **Fit** keeps each its own size, on screen and in the screenshot. Headers opens over the panel with **Show** or **Hide** for each header. **Clear list** and **Screenshot…** at the bottom
+- **Screenshot window**: Theme and Frame on the left, the image at its real size, Copy and Save at the bottom. Never taller than the screen
+- **Every host** is now an Off / On switch in Setup
+
 ## [0.1.6]
 
 - **Back up and restore** in the Setup tab. **Export** saves the enabled hosts and variables to a file, after warning every time that the file may contain secrets. **Import** shows what would be added or replaced before changing anything, so hosts and variables survive an uninstall

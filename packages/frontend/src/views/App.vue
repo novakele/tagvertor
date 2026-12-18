@@ -29,27 +29,35 @@ const status = computed(() => {
 
 <template>
   <div class="h-full flex flex-col gap-3 p-3">
-    <div class="flex items-center gap-2 p-2 rounded bg-surface-raised">
-      <button
-        v-for="tab in TABS"
-        :key="tab.id"
-        type="button"
-        class="px-3 py-2 rounded cursor-pointer"
-        :class="
-          activeTab === tab.id
-            ? 'bg-surface-selected text-fg-secondary'
-            : 'hover:bg-surface-hover'
-        "
-        :data-testid="`tab-${tab.id}`"
-        @click="activeTab = tab.id"
+    <div class="flex items-center gap-3 px-3 py-2 rounded bg-surface-raised">
+      <div
+        class="flex p-0.5 rounded bg-surface-subtle"
+        role="tablist"
+        aria-label="Tagvertor"
       >
-        {{ tab.label }}
-      </button>
+        <button
+          v-for="tab in TABS"
+          :key="tab.id"
+          type="button"
+          role="tab"
+          class="px-3 py-1 rounded cursor-pointer"
+          :class="
+            activeTab === tab.id
+              ? 'bg-surface-selected text-fg-secondary'
+              : 'text-fg-muted hover:bg-surface-hover'
+          "
+          :aria-selected="activeTab === tab.id"
+          :data-testid="`tab-${tab.id}`"
+          @click="activeTab = tab.id"
+        >
+          {{ tab.label }}
+        </button>
+      </div>
       <span class="flex-1"></span>
       <template v-if="setupLoaded">
-        <span v-if="status" data-testid="status"
-          ><i class="fas fa-circle-check"></i> Converting requests to
-          {{ status }}</span
+        <span v-if="status" class="text-fg-muted" data-testid="status"
+          ><i class="fas fa-circle-check text-fg-success"></i> Converting
+          requests to {{ status }}</span
         >
         <template v-else>
           <span data-testid="status"

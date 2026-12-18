@@ -2,7 +2,7 @@
 import Button from "primevue/button";
 import InputText from "primevue/inputtext";
 import type { Variable } from "shared";
-import { onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 
 import { copyText } from "@/clipboard";
 import { useSDK } from "@/plugins/sdk";
@@ -37,41 +37,68 @@ const edit = (variable: Variable) => {
   value.value = variable.value;
 };
 const tagFor = (variable: Variable) => `<@get_${variable.name}/>`;
+/** The tag for the name being typed. */
+const preview = computed(() => `<@get_${name.value.trim() || "name"}/>`);
 </script>
 
 <template>
-  <div
-    class="p-4 rounded bg-surface-raised flex flex-col gap-4 h-full overflow-auto"
-  >
-    <div>
-      <h2 class="text-heading">Variables</h2>
-      <p class="text-fg-muted">
-        Store a token or key once, then use it in any request with
-        <code class="font-mono">&lt;@get_name/&gt;</code>. All projects share
-        them, and they are saved unencrypted on the Caido host.
-      </p>
-    </div>
-    <form class="flex gap-2" @submit.prevent="save">
-      <InputText
-        v-model="name"
-        placeholder="name, e.g. token"
-        class="w-56 font-mono"
-        data-testid="var-name"
-      />
-      <InputText
-        v-model="value"
-        placeholder="value"
-        class="flex-1 font-mono"
-        data-testid="var-value"
-      />
-      <Button
-        type="submit"
-        label="Save"
-        icon="fas fa-floppy-disk"
-        :disabled="name.trim() === ''"
-      />
-    </form>
-    <div>
+  <div class="flex h-full min-h-0 rounded bg-surface-raised overflow-hidden">
+    <aside
+      class="w-80 shrink-0 p-4 flex flex-col gap-3 border-r border-line-subtle overflow-auto"
+      aria-label="New variable"
+    >
+      <h2 class="text-caption font-bold uppercase text-fg-muted">
+        New variable
+      </h2>
+      <form class="flex flex-col gap-3" @submit.prevent="save">
+        <label class="flex flex-col gap-1">
+          Name
+          <InputText
+            v-model="name"
+            placeholder="e.g. token"
+            class="font-mono"
+            data-testid="var-name"
+          />
+        </label>
+        <label class="flex flex-col gap-1">
+          Value
+          <InputText
+            v-model="value"
+            placeholder="value"
+            class="font-mono"
+            data-testid="var-value"
+          />
+        </label>
+        <span class="text-caption text-fg-muted">
+          Use it in a request as
+          <code class="font-mono">{{ preview }}</code>
+        </span>
+        <Button
+          type="submit"
+          label="Save"
+          icon="fas fa-floppy-disk"
+          class="self-start"
+          :disabled="name.trim() === ''"
+        />
+      </form>
+      <div
+        class="mt-2 pt-4 border-t border-line-subtle flex flex-col gap-2 text-caption text-fg-muted"
+      >
+        <h2 class="font-bold uppercase">Good to know</h2>
+        <span
+          >All projects share variables. They are saved unencrypted on the Caido
+          host.</span
+        >
+        <span
+          >A variable marked <strong>until restart</strong> is gone when Caido
+          restarts.</span
+        >
+      </div>
+    </aside>
+    <section class="flex-1 min-w-0 p-4 flex flex-col gap-2 overflow-auto">
+      <h2 class="text-caption font-bold uppercase text-fg-muted">
+        Variables ({{ variables.length }})
+      </h2>
       <div
         v-for="variable in variables"
         :key="variable.name"
@@ -109,6 +136,6 @@ const tagFor = (variable: Variable) => `<@get_${variable.name}/>`;
       <p v-if="variables.length === 0" class="text-fg-muted">
         No variables yet.
       </p>
-    </div>
+    </section>
   </div>
 </template>

@@ -51,7 +51,7 @@ Open **Tagvertor** in the sidebar, then **Setup** (1). Type a host (2) and click
 |---|---|
 | `shop.example.com` | That host, on any port |
 | `*.example.com` | Every subdomain, but **not** `example.com` itself |
-| `*` (the **Enable every host** button) | Everything. Read the warning below first |
+| `*` (the **Every host** switch, turned **On**) | Everything. Read the warning below first |
 
 > [!WARNING]
 > Enabled hosts are converted for Replay, Automate **and your proxied browser**. With every host enabled, any page you visit could put tags in its own requests, for example `<@get_token/>` to read one of your variables. Enable only your targets.
@@ -81,19 +81,20 @@ Open **Tagvertor** in the sidebar, then **Setup** (1). Type a host (2) and click
 ### Take a screenshot for a report
 
 1. In the **Sent** tab, click the request.
-2. Make it fit, with the settings at the top:
-   - **Stacked** shows the two requests one above the other, at full width.
-   - **Focus** hides what your tags did not touch: other headers, other cookies, and long values such as `__VIEWSTATE`. It says how much it hid. To show or hide a header yourself, click **Headers** and tick it.
+2. Make it fit, with the settings in the panel on the left:
+   - **Layout**: **Stacked** shows the two requests one above the other, **Side by side** next to each other.
+   - **Pane size**: **Match**, the default, gives both requests one size: the same width when stacked, the same height side by side. **Fit** makes each one only as big as its text.
+   - **Focus**: **On** hides what your tags did not touch: other headers, other cookies, and long values such as `__VIEWSTATE`. It says how much it hid. To choose the headers yourself, click **Headers…** and pick **Show** or **Hide** for each; **‹ Settings** takes you back.
    - **Line numbers** numbers each line as in the request. With Focus, the numbers jump over the hidden lines, so readers can see that something was left out. On at first.
    - **Columns** wraps the text after that many characters, 120 at first. The size of the text does not change. Empty the field to use the full width. In a narrow window, lines wrap earlier.
 
-   ![The Sent tab with Focus and Stacked turned on](docs/images/sent-focus.png)
+   ![The Sent tab with Focus on and the requests stacked](docs/images/sent-focus.png)
 
-3. Click **Screenshot**, then **Copy** or **Save**.
+3. Click **Screenshot…** at the bottom, then **Copy** or **Save**.
 
    ![The Screenshot window with a preview of the image](docs/images/screenshot.png)
 
-The image shows both requests as they are on screen, plus any text you would have to scroll to see. It starts in Caido's colours. **Light** gives dark text on white, which saves ink when printing, and **Frame** removes the window around the requests if your report has its own. Everything is made inside Caido: nothing is uploaded.
+The image shows both requests as they are on screen, plus any text you would have to scroll to see. It starts in Caido's colours. **Theme: Light** gives dark text on white, which saves ink when printing, and **Frame: Off** removes the window around the requests if your report has its own. Everything is made inside Caido: nothing is uploaded.
 
 **Copy** is greyed out if Caido is not opened on `localhost` or over HTTPS, because browsers do not allow it. Right-click the preview and choose **Copy image** instead, or use **Save**.
 
@@ -132,13 +133,13 @@ The right-click menu also has:
 
 ### Convert text without sending anything
 
-Open **Tagvertor → Convert**. Click a tag to wrap the selected text, or all of it if nothing is selected.
+Open **Tagvertor → Convert**. The tags are listed on the left: click one to wrap the selected text, or all of it if nothing is selected.
 
 ![Wrapping a payload in base64 and then URL encoding](docs/images/converter.gif)
 
 ### Reuse tokens and keys
 
-Save a value in **Tagvertor → Variables**, then use `<@get_name/>` in any request. When a token expires, change it in one place.
+Save a value in **Tagvertor → Variables**, with the form on the left, then use `<@get_name/>` in any request. The form shows the tag to use as you type the name. When a token expires, change it in one place.
 
 ![The Variables tab with a saved token](docs/images/variables.png)
 
@@ -163,7 +164,7 @@ Keep the file private, like a password: do not commit it, attach it to a report 
 2. Tagvertor lists what would change: hosts to enable, variables to add, and variables whose value would be **replaced**. It also lists what is already the same, and any entry it skipped and why. Nothing changes yet.
 3. Click **Import** (2) to apply it, or **Cancel**.
 
-   ![The import preview: enable shop.test, add token, with the Import button](docs/images/import.png)
+   ![The import preview: enable staging.shop.test, add api_key, replace token, with the Import button](docs/images/import.png)
 
 Import adds hosts to the ones already enabled and never removes any. A variable with the same name gets the value from the file, and the preview says so before you confirm.
 

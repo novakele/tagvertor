@@ -2,11 +2,14 @@
 import Button from "primevue/button";
 import { computed, ref, watch } from "vue";
 
+import Switch from "./Switch.vue";
+
 import {
   caidoScheme,
   canCopyImages,
   draw,
   pngBlob,
+  SCALE,
   type Scheme,
   type Snapshot,
 } from "@/screenshot";
@@ -26,24 +29,36 @@ const {
 }>();
 const emit = defineEmits<{ frame: [frame: boolean] }>();
 
-const SCHEMES: { id: Scheme; label: string; icon: string }[] = [
-  { id: "dark", label: "Dark", icon: "fas fa-moon" },
-  { id: "light", label: "Light", icon: "fas fa-sun" },
-];
+const SCHEMES = [
+  { id: "dark", label: "Dark" },
+  { id: "light", label: "Light" },
+] as const;
+const ON_OFF = [
+  { id: false, label: "Off" },
+  { id: true, label: "On" },
+] as const;
 // Always starts like Caido, so a choice made for one report is not forgotten.
 const scheme = ref<Scheme>(caidoScheme());
 const frame = ref(startFrame);
 watch(frame, (next) => emit("frame", next));
 
-/** The PNG as a data URL. */
-const image = computed<string | undefined>(() => {
+/** The PNG as a data URL, and its size on screen: one image pixel per two screen pixels. */
+const drawn = computed(() => {
   try {
     const options = { scheme: scheme.value, frame: frame.value };
-    return draw(snapshot, options).toDataURL("image/png");
+    const canvas = draw(snapshot, options);
+    return {
+      url: canvas.toDataURL("image/png"),
+      style: { width: `${canvas.width / SCALE}px` },
+    };
   } catch {
     return undefined;
   }
 });
+const image = computed(() => drawn.value?.url);
+
+/** Never taller than the screen, less Caido's dialog title and margins. */
+const windowStyle = { maxHeight: "calc(100vh - 11rem)" };
 
 const copyable = canCopyImages();
 const copy = async () => {
@@ -72,31 +87,60 @@ const save = () => {
 </script>
 
 <template>
-  <div class="w-240 max-w-full p-1 flex flex-col gap-3">
-    <div class="flex flex-wrap items-center gap-3">
-      <div class="flex gap-1" role="group" aria-label="Colours">
-        <button
-          v-for="option in SCHEMES"
-          :key="option.id"
-          type="button"
-          class="px-2 py-1 rounded cursor-pointer"
-          :class="
-            scheme === option.id
-              ? 'bg-surface-selected text-fg-secondary'
-              : 'hover:bg-surface-hover'
-          "
-          :aria-pressed="scheme === option.id"
-          :data-testid="`shot-${option.id}`"
-          @click="scheme = option.id"
-        >
-          <i :class="option.icon"></i> {{ option.label }}
-        </button>
+  <div class="w-300 max-w-full p-1 flex flex-col gap-3" :style="windowStyle">
+    <div class="flex-1 flex gap-4 min-h-0">
+      <aside
+        class="w-64 shrink-0 pr-4 border-r border-line-subtle flex flex-col gap-5 overflow-y-auto"
+        aria-label="Settings"
+      >
+        <section class="flex flex-col gap-2">
+          <h2 class="text-caption font-bold uppercase text-fg-muted">Image</h2>
+          <div class="flex items-center justify-between gap-2">
+            Theme
+            <Switch
+              v-model="scheme"
+              label="Theme"
+              :options="SCHEMES"
+              testid="shot"
+            />
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            Frame
+            <Switch
+              v-model="frame"
+              label="Frame"
+              :options="ON_OFF"
+              testid="shot-frame"
+            />
+          </div>
+        </section>
+        <p class="text-caption text-fg-muted">
+          Layout, pane size, Focus, headers and columns come from the Sent tab,
+          so the image shows what you see there.
+        </p>
+      </aside>
+      <div
+        class="flex-1 min-w-0 min-h-0 overflow-auto rounded border border-line-subtle bg-surface-subtle p-3"
+      >
+        <img
+          v-if="drawn"
+          :src="drawn.url"
+          :style="drawn.style"
+          alt="Preview of the screenshot"
+          class="block max-w-full mx-auto"
+          data-testid="shot-preview"
+        />
+        <p v-else class="p-3">The browser could not create the image.</p>
       </div>
-      <label class="flex items-center gap-1 cursor-pointer">
-        <input v-model="frame" type="checkbox" data-testid="shot-frame" />
-        Frame
-      </label>
-      <span class="flex-1"></span>
+    </div>
+    <div class="flex items-center gap-3 pt-3 border-t border-line-subtle">
+      <span class="flex-1 text-caption text-fg-muted">
+        Check the image for tokens and client data before you share it.
+        <template v-if="!copyable">
+          To copy it here, right-click the image and choose Copy image. The Copy
+          button only works when Caido is opened on localhost or over HTTPS.
+        </template>
+      </span>
       <Button
         label="Copy"
         icon="fas fa-copy"
@@ -116,22 +160,5 @@ const save = () => {
         @click="save"
       />
     </div>
-    <div class="max-h-120 overflow-auto rounded border border-line-subtle">
-      <img
-        v-if="image"
-        :src="image"
-        alt="Preview of the screenshot"
-        class="block w-full"
-        data-testid="shot-preview"
-      />
-      <p v-else class="p-3">The browser could not create the image.</p>
-    </div>
-    <span class="text-caption text-fg-muted">
-      Check the image for tokens and client data before you share it.
-      <template v-if="!copyable">
-        To copy it here, right-click the image and choose Copy image. The Copy
-        button only works when Caido is opened on localhost or over HTTPS.
-      </template>
-    </span>
   </div>
 </template>

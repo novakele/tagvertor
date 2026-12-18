@@ -1,6 +1,6 @@
 # Tagvertor: guide for AI agents
 
-Caido plugin. Users write `<@base64>hello</@base64>` in a request, and the server receives `aGVsbG8=`. Read `README.md` for what users see and `docs/TAGS.md` for every tag. `ROADMAP.md` lists what is planned: when something ships, move it from there to `CHANGELOG.md`.
+Caido plugin. Users write `<@base64>hello</@base64>` in a request, and the server receives `aGVsbG8=`. Read `README.md` for what users see. The layout follows the shared design guide in the `caido-plugin-design` repo (`DESIGN.md`); read it before changing the UI and `docs/TAGS.md` for every tag. `ROADMAP.md` lists what is planned: when something ships, move it from there to `CHANGELOG.md`.
 
 ## Rules
 
@@ -35,7 +35,8 @@ The build writes `dist/plugin_package.zip`.
 | `packages/frontend/src/commands.ts` | Menus, shortcut, toolbar button |
 | `packages/frontend/src/replay.ts` | Reads the request open in Replay, including unsent edits |
 | `packages/shared/src/sent.ts`, `packages/frontend/src/focus.ts` | Sent tab: where the tags are in a sent request, and what Focus hides. A marker piece carries the line breaks it hides (`lines`), so `toRows()` numbers lines as in the request |
-| `packages/frontend/src/screenshot.ts` | Draws the Sent tab as an image, from the position of the text on screen |
+| `packages/frontend/src/screenshot.ts` | Draws the Sent tab as an image, from the position of the text on screen. `capture(…, { match })`: the widest width when stacked, the tallest height side by side |
+| `packages/frontend/src/components/Switch.vue` | The one switch style for every choice, copied from BetterScreenshot |
 | `packages/frontend/src/editor/` | Tag highlighting, hover preview, insertion |
 | `caido.config.ts` | Plugin ID, version, author, bundling |
 

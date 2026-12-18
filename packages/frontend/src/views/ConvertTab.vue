@@ -38,16 +38,20 @@ const insert = async (tag: TagDef) => {
 </script>
 
 <template>
-  <div class="flex gap-3 h-full min-h-0">
-    <div class="w-80 shrink-0 p-3 rounded bg-surface-raised">
-      <TagList @pick="insert" />
-    </div>
-    <div ref="pane" class="flex-1 min-w-0 flex flex-col gap-3">
-      <div
-        class="flex-1 min-h-0 flex flex-col gap-2 p-3 rounded bg-surface-raised"
-      >
+  <div class="flex h-full min-h-0 rounded bg-surface-raised overflow-hidden">
+    <aside
+      class="w-80 shrink-0 p-4 flex flex-col gap-3 border-r border-line-subtle"
+      aria-label="Tags"
+    >
+      <h2 class="text-caption font-bold uppercase text-fg-muted">Tags</h2>
+      <TagList class="flex-1 min-h-0" @pick="insert" />
+    </aside>
+    <div ref="pane" class="flex-1 min-w-0 p-4 flex flex-col gap-4">
+      <section class="flex-1 min-h-0 flex flex-col gap-2">
         <div class="flex items-center gap-2">
-          <strong class="flex-1">Input</strong>
+          <h2 class="flex-1 text-caption font-bold uppercase text-fg-muted">
+            Input
+          </h2>
           <span class="text-caption text-fg-muted"
             >Select text, then click a tag to wrap it</span
           >
@@ -65,12 +69,12 @@ const insert = async (tag: TagDef) => {
           spellcheck="false"
           data-testid="input"
         />
-      </div>
-      <div
-        class="flex-1 min-h-0 flex flex-col gap-2 p-3 rounded bg-surface-raised"
-      >
+      </section>
+      <section class="flex-1 min-h-0 flex flex-col gap-2">
         <div class="flex items-center gap-2">
-          <strong class="flex-1">Output</strong>
+          <h2 class="flex-1 text-caption font-bold uppercase text-fg-muted">
+            Output
+          </h2>
           <span v-if="result?.hex" class="text-caption text-fg-muted"
             >Binary data, shown as hex</span
           >
@@ -99,7 +103,7 @@ const insert = async (tag: TagDef) => {
         <div v-for="(issue, i) in result?.issues" :key="i" class="text-caption">
           <i class="fas fa-circle-exclamation"></i> {{ issue.message }}
         </div>
-      </div>
+      </section>
     </div>
   </div>
 </template>

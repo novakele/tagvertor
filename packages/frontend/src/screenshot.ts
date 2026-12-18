@@ -25,7 +25,7 @@ export type Snapshot = {
 /** Browsers cannot draw endless images, and nobody could read them. */
 const MAX_HEIGHT = 8000;
 const GAP = 12;
-const SCALE = 2;
+export const SCALE = 2;
 
 const measure = document.createElement("canvas").getContext("2d");
 
@@ -107,7 +107,13 @@ function iconRun(icon: Element, x: number, y: number): Run | undefined {
 }
 
 /** Read the boxes on screen. Each one is a title, a `pre` and some notes. */
-export function capture(elements: HTMLElement[]): Snapshot {
+/** Match: panes of one size, the same height side by side, the same width stacked. */
+export type CaptureOptions = { match: boolean };
+
+export function capture(
+  elements: HTMLElement[],
+  { match }: CaptureOptions = { match: true },
+): Snapshot {
   const stacked =
     elements.length < 2 ||
     elements[0]?.getBoundingClientRect().left ===
@@ -132,6 +138,7 @@ export function capture(elements: HTMLElement[]): Snapshot {
     };
   });
   const tallest = Math.max(...sizes.map((s) => s.height));
+  const widest = Math.max(...sizes.map((s) => s.width));
   const total = stacked
     ? sizes.reduce((sum, s) => sum + s.height + GAP, 0)
     : tallest;
@@ -146,8 +153,9 @@ export function capture(elements: HTMLElement[]): Snapshot {
   elements.forEach((element, i) => {
     const size = sizes[i];
     if (!size) return;
-    const { box, pre, overflow, width } = size;
-    const height = stacked ? size.height : tallest;
+    const { box, pre, overflow } = size;
+    const width = stacked && match ? widest : size.width;
+    const height = !stacked && match ? tallest : size.height;
     panes.push({ x, y, width, height });
     const originX = box.left - x;
     const originY = box.top - y;
