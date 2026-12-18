@@ -185,6 +185,18 @@ describe("tags", () => {
     expect(out("<@auto_decode><@urlencode_all><@base64>hello world</@base64></@urlencode_all></@auto_decode>")).toBe("hello world");
     expect(out("<@auto_decode>just words</@auto_decode>")).toBe("just words");
   });
+  it.each([
+    ["aGVsbG8=", "hello"],
+    ["aGVsbG8", "hello"],
+    ["aGk", "hi"],
+    ["SGVsbG8gd29ybGQhPw", "Hello world!?"],
+    ["YWI+Pw", "ab>?"],
+    ["YWI-Pw", "ab>?"],
+  ])("auto_decode reads Base64 %s, with or without its final =", (input, expected) =>
+    expect(out(`<@auto_decode>${input}</@auto_decode>`)).toBe(expected));
+  it.each(["aGVsb", "password", "cat", "user", "test", "Admin"])(
+    "auto_decode leaves %s as it is", (input) =>
+      expect(out(`<@auto_decode>${input}</@auto_decode>`)).toBe(input));
   it("counts with increment_var", () =>
     expect(out("<@increment_var('n',5)/>,<@increment_var('n',5)/>")).toBe("5,6"));
   it.each(["<@repeat(1e9)>a</@repeat>", "<@repeat(9999999999)>a</@repeat>", "<@range(1,999999999)/>", "<@space(99999999)/>", "<@random_hex(99999999)/>"])(

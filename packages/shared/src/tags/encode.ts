@@ -355,6 +355,22 @@ const readable = (bin: Bin) => {
   return text !== undefined && text !== "" && PRINTABLE.test(text);
 };
 
+/**
+ * Base64 or URL-safe Base64, with or without its final "=" padding: a
+ * double-click in an editor often leaves the "=" out. A length of 4n+1 is
+ * never Base64. Short unpadded values must mix upper and lower case or
+ * digits, so that a plain word is not taken for Base64.
+ */
+function looksBase64(text: string): boolean {
+  if (
+    /^(?:[A-Za-z0-9+/]{4})+(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)$/.test(text)
+  )
+    return true;
+  if (!/^[\w+/-]+$/.test(text) || text.length % 4 === 1) return false;
+  if (text.length >= 8) return true;
+  return text.length >= 3 && /[A-Z]/.test(text) && /[a-z0-9]/.test(text);
+}
+
 /** Peel encodings while each step changes the value into readable text. */
 function autoDecode(input: Bin): Bin {
   let value = input;
@@ -369,11 +385,7 @@ function autoDecode(input: Bin): Bin {
     } else if (/^(?:[0-9a-f]{2}){4,}$/i.test(text) && /[a-f]/i.test(text))
       next = fromHex(text);
     else if (/^[0-9]+$/.test(text)) return value;
-    else if (
-      /^(?:[A-Za-z0-9+/]{4}){2,}$|^(?:[A-Za-z0-9+/]{4})+(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)$|^[\w-]{8,}$/.test(
-        text,
-      )
-    ) {
+    else if (looksBase64(text)) {
       try {
         next = base64Decode(text);
       } catch {

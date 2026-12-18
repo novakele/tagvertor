@@ -127,7 +127,7 @@ In HTTP History, the view converts the request again, so random values and dates
 The right-click menu also has:
 
 - **Convert selected tags now** replaces the tags with their result in the editor.
-- **Decode selection** works out the encoding (URL, HTML, hex, Base64, escapes) and shows the decoded text. It also works on responses.
+- **Decode selection** works out the encoding (URL, HTML, hex, Base64, escapes) and shows the decoded text. It also works on responses. Base64 is read even without its final `=`, which a double-click often leaves out.
 - **Open in Tagvertor** sends the selection to the converter.
 
 ### Convert text without sending anything

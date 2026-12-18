@@ -1,9 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.5]
 
 - **Line numbers** in the Sent tab and its screenshots. With Focus, the numbers jump over hidden lines, so readers see that something was left out
 - Screenshots always show **You wrote** before **Server received**. They could be drawn the other way around
+- **Decode selection** reads Base64 without its final `=`, which a double-click often leaves out
 
 ## [0.1.4]
 
