@@ -31,6 +31,7 @@ The build writes `dist/plugin_package.zip`.
 | `packages/backend/src/upstream.ts` | Rewrites requests as they leave Caido, keeps the Sent log |
 | `packages/backend/src/variables.ts` | Saved variables, in SQLite |
 | `packages/frontend/src/setup.ts` | Manages the enabled hosts |
+| `packages/frontend/src/backup.ts` | Back up and restore: the export file format (`format: "tagvertor"`, `version: 1`), strict reading, and the import preview. The Setup tab warns before **every** export because the file holds variable values in plain text: keep that |
 | `packages/frontend/src/commands.ts` | Menus, shortcut, toolbar button |
 | `packages/frontend/src/replay.ts` | Reads the request open in Replay, including unsent edits |
 | `packages/shared/src/sent.ts`, `packages/frontend/src/focus.ts` | Sent tab: where the tags are in a sent request, and what Focus hides. A marker piece carries the line breaks it hides (`lines`), so `toRows()` numbers lines as in the request |
@@ -83,6 +84,7 @@ Seen on Caido 0.60.1 with SDK 0.57. Check again after upgrades.
 - Backend code runs in QuickJS, not Node. `crypto.subtle` is missing in the frontend over plain HTTP, so hashing and AES use the bundled noble libraries.
 - The page only offers the colours of the scheme in use. `definitionOf` in `screenshot.ts` finds the others in Caido's style sheet. After a Caido upgrade, check both colours of the Screenshot window.
 - Copying an image needs a secure page: `localhost`, HTTPS or the desktop app, not plain HTTP.
+- Downloads use a `data:` link, not `URL.createObjectURL`: lint (compat) rejects `URL`.
 - The Sent log must be cleared on project change. Variables are shared by all projects on purpose, and the interface says so.
 
 ## Frontend style

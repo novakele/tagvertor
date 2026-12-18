@@ -144,6 +144,29 @@ Save a value in **Tagvertor → Variables**, then use `<@get_name/>` in any requ
 
 Variables are shared by all your projects and stored unencrypted on the machine that runs Caido. Delete a client's tokens when you finish working for them.
 
+### Back up hosts and variables
+
+Uninstalling Tagvertor, for example to update it, removes your enabled hosts and variables. Save them to a file first, and load them back after.
+
+**Export:**
+
+1. Open **Tagvertor → Setup** and click **Export** (1), under **Back up and restore**.
+2. Tagvertor warns you, every time, that the file may contain secrets: your variables are saved in it as plain text. Click **Export file** (2) to save `tagvertor-settings-<date>.json`, or **Cancel**.
+
+   ![The export warning: this file may contain secrets, with the Export file button](docs/images/export.png)
+
+Keep the file private, like a password: do not commit it, attach it to a report or share it. Delete it once you no longer need it.
+
+**Import:**
+
+1. Click **Import** (1) and choose the file.
+2. Tagvertor lists what would change: hosts to enable, variables to add, and variables whose value would be **replaced**. It also lists what is already the same, and any entry it skipped and why. Nothing changes yet.
+3. Click **Import** (2) to apply it, or **Cancel**.
+
+   ![The import preview: enable shop.test, add token, with the Import button](docs/images/import.png)
+
+Import adds hosts to the ones already enabled and never removes any. A variable with the same name gets the value from the file, and the preview says so before you confirm.
+
 ### Tag syntax
 
 | Form | Example |
@@ -213,7 +236,7 @@ For a form (POST), messages are usually not compressed: use `<@urlencode><@base6
 | `Content-Length` is wrong | Tagvertor corrects it only if it was right before conversion, so request smuggling tests keep their wrong length. Caido has its own setting for this in Replay's gear menu. |
 | You need AES output as hex or raw bytes | `aes_encrypt` prints Base64. For raw bytes, put it inside `d_base64`. For hex, put that inside `hex`. |
 
-**To update:** install the new zip the same way. If **Install Package** is greyed out, uninstall Tagvertor first. If you still see the old version, reload the page with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>. Uninstalling removes your enabled hosts, so add them again, and write down your variables before you do it.
+**To update:** install the new zip the same way. If **Install Package** is greyed out, uninstall Tagvertor first. If you still see the old version, reload the page with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>. Uninstalling removes your enabled hosts and variables: [export them](#back-up-hosts-and-variables) first, then import the file after installing.
 
 ## Compared with Hackvertor
 

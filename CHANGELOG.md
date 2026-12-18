@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- **Back up and restore** in the Setup tab. **Export** saves the enabled hosts and variables to a file, after warning every time that the file may contain secrets. **Import** shows what would be added or replaced before changing anything, so hosts and variables survive an uninstall
+
 ## [0.1.5]
 
 - **Line numbers** in the Sent tab and its screenshots. With Focus, the numbers jump over hidden lines, so readers see that something was left out
