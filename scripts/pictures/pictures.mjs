@@ -76,7 +76,8 @@ const steps = {
     await r.caption("6. Send: the server gets the converted value");
     await click(p, p.getByRole("button", { name: "Send", exact: true }).first()); await p.waitForTimeout(2200);
     await mark(p, p.locator(".cm-content").last().locator(".cm-line", { hasText: '"body"' })); await p.waitForTimeout(2600);
-    await r.stop(); await unmark(p); await r.caption("");
+    // Without Caido's sidebar: fewer pixels per frame keep the GIF sharp in the store.
+    await r.stop({ width: 960, crop: { x: 200, y: 52, w: 1240, h: 748 } }); await unmark(p); await r.caption("");
   },
 
   /** viewmode-1/2/3.png: add the Tagvertor view to Replay. */

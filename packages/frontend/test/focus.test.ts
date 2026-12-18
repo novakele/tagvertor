@@ -1,7 +1,7 @@
 import { convertRequest, MAX_SENT_TEXT, sentTexts, utf8Decode, utf8Encode } from "shared";
 import { expect, it } from "vitest";
 
-import { focus, type HeaderChoices, type Piece, toRows } from "../src/focus";
+import { focus, type HeaderChoices, type Piece, toRows, whole } from "../src/focus";
 
 const target = { host: "shop.test", port: 443, tls: true };
 const join = (pieces: Piece[]) => pieces.map((p) => p.text).join("");
@@ -106,4 +106,27 @@ it("counts lines hidden in the middle of the headers", () => {
   const raw = request(["GET / HTTP/1.1", "Host: shop.test", "A: 1", "B: <@hex>x</@hex>", "C: 2"]);
   const rows = numbered(focus(sentTexts(convertRequest(utf8Encode(raw), target).parts)).before);
   expect(rows).toEqual(["1 GET / HTTP/1.1", "2 Host: shop.test", "4 B: <@hex>x</@hex>", "- [2 headers hidden]", "6 "]);
+});
+
+const coloured = (pieces: Piece[]) => pieces.filter((p) => p.kind).map((p) => [p.kind, p.text]);
+it("colours the tags and what they turned into, with and without Focus", () => {
+  const raw = request(["GET /?q=<@base64>hi</@base64> HTTP/1.1", "Host: shop.test", "X-A: <@hex>a</@hex>"]);
+  const { record } = run(raw);
+  for (const result of [whole(record), focus(record)]) {
+    expect(coloured(result.before)).toEqual([["tag", "<@base64>hi</@base64>"], ["tag", "<@hex>a</@hex>"]]);
+    expect(coloured(result.after)).toEqual([["output", "aGk="], ["output", "61"]]);
+    expect(join(result.before)).toContain("<@base64>hi</@base64>");
+  }
+  expect(join(whole(record).after)).toBe(record.after);
+  const rows = toRows(whole(record).before);
+  expect(rows[0]?.pieces.map((p) => p.kind ?? "")).toEqual(["", "tag", ""]);
+});
+it("colours a tag over several lines on each line, and nothing in a request without tags", () => {
+  const raw = request(["POST / HTTP/1.1", "Host: shop.test"], "<@base64>a\nb</@base64>");
+  const rows = toRows(whole(run(raw).record).before);
+  expect(rows.slice(-2).map((r) => r.pieces.map((p) => [p.kind, p.text]))).toEqual([
+    [["tag", "<@base64>a"]], [["tag", "b</@base64>"]],
+  ]);
+  const plain = run(request(["GET / HTTP/1.1", "Host: shop.test"])).record;
+  expect(coloured(whole(plain).before)).toEqual([]);
 });

@@ -12,7 +12,13 @@ import {
 
 import ScreenshotDialog from "@/components/ScreenshotDialog.vue";
 import Switch from "@/components/Switch.vue";
-import { focus, type HeaderChoice, type HeaderChoices, toRows } from "@/focus";
+import {
+  focus,
+  type HeaderChoice,
+  type HeaderChoices,
+  toRows,
+  whole,
+} from "@/focus";
 import { useSDK } from "@/plugins/sdk";
 import { capture } from "@/screenshot";
 
@@ -171,10 +177,7 @@ const focusResult = computed(() =>
 const sides = computed(() => {
   const record = selected.value;
   if (!record) return [];
-  const { before, after } = focusResult.value ?? {
-    before: [{ text: record.before, marker: false }],
-    after: [{ text: record.after, marker: false }],
-  };
+  const { before, after } = focusResult.value ?? whole(record);
   return [
     { title: "You wrote", rows: toRows(before), issues: record.issues },
     { title: "Server received", rows: toRows(after), issues: [] },
@@ -431,7 +434,11 @@ const hiddenCount = computed(
                 >{{ row.number ?? "" }}</span><span class="flex-1 min-w-0"><span
                     v-for="(piece, i) in row.pieces"
                     :key="i"
-                    :class="{ 'text-fg-muted italic': piece.marker }"
+                    :class="{
+                    'text-fg-muted italic': piece.marker,
+                    'text-fg-warn': piece.kind === 'tag',
+                    'text-fg-success': piece.kind === 'output',
+                  }"
                   >{{ piece.text }}</span><template v-if="row.pieces.length === 0">&#32;</template></span></span></pre>
             <div
               v-for="(issue, i) in side.issues"

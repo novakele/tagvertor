@@ -74,7 +74,7 @@ Open **Tagvertor** in the sidebar, then **Setup** (1). Type a host (2) and click
 
    ![The Tagvertor view showing the converted request](docs/images/viewmode-3.png)
 
-**After sending:** open **Tagvertor → Sent**. It compares what you wrote with what the server received.
+**After sending:** open **Tagvertor → Sent**. It compares what you wrote with what the server received. Your tags are in orange, and what each one became is in green, in the screenshot too.
 
 ![The Sent tab with the original and converted request side by side](docs/images/sent.png)
 

@@ -6,6 +6,7 @@
 - **Sent**: Layout, **Pane size**, Focus, **Headers…**, Line numbers and Columns in the left panel. Pane size **Match** (default) gives both requests the same height side by side and the same width stacked; **Fit** keeps each its own size, on screen and in the screenshot. Headers opens over the panel with **Show** or **Hide** for each header. **Clear list** and **Screenshot…** at the bottom
 - **Screenshot window**: Theme and Frame on the left, the image at its real size, Copy and Save at the bottom. Never taller than the screen
 - **Every host** is now an Off / On switch in Setup
+- **Tags in colour** in the Sent tab and its screenshots: orange as you wrote them, green for what the server received. The colours are Caido's own warning and success colours, in both themes
 
 ## [0.1.6]
 

@@ -34,7 +34,7 @@ The build writes `dist/plugin_package.zip`.
 | `packages/frontend/src/backup.ts` | Back up and restore: the export file format (`format: "tagvertor"`, `version: 1`), strict reading, and the import preview. The Setup tab warns before **every** export because the file holds variable values in plain text: keep that |
 | `packages/frontend/src/commands.ts` | Menus, shortcut, toolbar button |
 | `packages/frontend/src/replay.ts` | Reads the request open in Replay, including unsent edits |
-| `packages/shared/src/sent.ts`, `packages/frontend/src/focus.ts` | Sent tab: where the tags are in a sent request, and what Focus hides. A marker piece carries the line breaks it hides (`lines`), so `toRows()` numbers lines as in the request |
+| `packages/shared/src/sent.ts`, `packages/frontend/src/focus.ts` | Sent tab: where the tags are in a sent request, and what Focus hides. A marker piece carries the line breaks it hides (`lines`), so `toRows()` numbers lines as in the request. A piece's `kind` (`tag` or `output`) colours it, from the engine's spans |
 | `packages/frontend/src/screenshot.ts` | Draws the Sent tab as an image, from the position of the text on screen. `capture(…, { match })`: the widest width when stacked, the tallest height side by side |
 | `packages/frontend/src/components/Switch.vue` | The one switch style for every choice, copied from BetterScreenshot |
 | `packages/frontend/src/editor/` | Tag highlighting, hover preview, insertion |
@@ -106,7 +106,7 @@ Tested on Linux and Windows 11, including the Windows desktop app. Not tested so
 
 Retake them with `scripts/pictures/` (see its README): `prepare.mjs` fills a fresh test Caido with made-up data, `pictures.mjs` takes every picture or the steps you name, `lib/check.mjs` checks the limits. `lib/` is copied from `caido-plugin-design/tools/readme-media`: fix it there first.
 
-`caido-dev build` embeds README images in the package. It lowers each image's WebP quality until it fits in 100 KiB (a big GIF turns blurry first), and **fails** if a GIF is over 40 million pixels across all its frames or if the final README is over 2 MiB. The recorder drops duplicate frames; keep GIFs about 1000 pixels wide. External links are removed from the embedded copy, which is expected.
+`caido-dev build` embeds README images in the package. It lowers each image's WebP quality until it fits in 100 KiB (a big GIF turns blurry first), and **fails** if a GIF is over 40 million pixels across all its frames or if the final README is over 2 MiB. The recorder drops duplicate frames; keep GIFs about 1000 pixels wide. `demo.gif` is cropped to the right of Caido's sidebar, which keeps it sharp and leaves out the account status icon. External links are removed from the embedded copy, which is expected.
 
 ## Release
 

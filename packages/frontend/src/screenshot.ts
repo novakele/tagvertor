@@ -11,7 +11,10 @@ type Run = {
   y: number;
   font: string;
   muted: boolean;
+  /** Tags in the Sent tab: as written (warn), or converted (success). */
+  tone?: Tone;
 };
+type Tone = "warn" | "success";
 type Pane = { x: number; y: number; width: number; height: number };
 /** What was on screen, including the text that needs scrolling. */
 export type Snapshot = {
@@ -51,6 +54,12 @@ function textRuns(node: Text, x: number, y: number): Run[] {
   const font = fontOf(getComputedStyle(parent));
   const ascent = ascentOf(font);
   const muted = parent.closest(".text-fg-muted") !== null;
+  const tone: Tone | undefined =
+    parent.closest(".text-fg-warn") !== null
+      ? "warn"
+      : parent.closest(".text-fg-success") !== null
+        ? "success"
+        : undefined;
   const runs: Run[] = [];
   const range = document.createRange();
   let top: number | undefined;
@@ -81,6 +90,7 @@ function textRuns(node: Text, x: number, y: number): Run[] {
       y: rect.top - y + ascent,
       font,
       muted,
+      ...(tone ? { tone } : {}),
     });
   }
   return runs;
@@ -244,6 +254,9 @@ function palette(scheme: Scheme) {
     line: light ? token("line-default", "GrayText") : undefined,
     text: token(light ? "fg-strong" : "fg-default"),
     muted: token("fg-muted", "GrayText"),
+    // The strong shades stay readable on white paper.
+    warn: token(light ? "fg-warn-strong" : "fg-warn"),
+    success: token(light ? "fg-success-strong" : "fg-success"),
     dots: ["fg-danger", "fg-warn", "fg-success"].map((name) =>
       token(name, "GrayText"),
     ),
@@ -320,7 +333,11 @@ export function draw(
   ctx.textBaseline = "alphabetic";
   for (const run of snapshot.runs) {
     ctx.font = run.font;
-    ctx.fillStyle = run.muted ? colors.muted : colors.text;
+    ctx.fillStyle = run.muted
+      ? colors.muted
+      : run.tone
+        ? colors[run.tone]
+        : colors.text;
     ctx.fillText(run.text, run.x, run.y);
   }
   return canvas;
