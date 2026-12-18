@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.7]
 
 - **New layout**, shared with BetterScreenshot: settings in a panel on the left, in groups, each choice a switch. Convert lists the tags on the left; Variables has its form on the left and shows the tag as you type a name; Setup is grouped into Hosts, Every host and Back up and restore
 - **Sent**: Layout, **Pane size**, Focus, **Headers…**, Line numbers and Columns in the left panel. Pane size **Match** (default) gives both requests the same height side by side and the same width stacked; **Fit** keeps each its own size, on screen and in the screenshot. Headers opens over the panel with **Show** or **Hide** for each header. **Clear list** and **Screenshot…** at the bottom
