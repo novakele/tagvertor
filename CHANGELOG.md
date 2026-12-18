@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.6]
 
 - **Back up and restore** in the Setup tab. **Export** saves the enabled hosts and variables to a file, after warning every time that the file may contain secrets. **Import** shows what would be added or replaced before changing anything, so hosts and variables survive an uninstall
 
