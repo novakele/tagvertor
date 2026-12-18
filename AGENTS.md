@@ -104,7 +104,9 @@ Tested on Linux and Windows 11, including the Windows desktop app. Not tested so
 
 ## README images
 
-`caido-dev build` embeds README images in the package. The build **fails** if an image is over 100 KB as WebP, if a GIF is over 40 million pixels across all its frames, or if the final README is over 2 MiB. For GIFs, drop duplicate frames and keep them about 1000 pixels wide. External links are removed from the embedded copy, which is expected.
+Retake them with `scripts/pictures/` (see its README): `prepare.mjs` fills a fresh test Caido with made-up data, `pictures.mjs` takes every picture or the steps you name, `lib/check.mjs` checks the limits. `lib/` is copied from `caido-plugin-design/tools/readme-media`: fix it there first.
+
+`caido-dev build` embeds README images in the package. It lowers each image's WebP quality until it fits in 100 KiB (a big GIF turns blurry first), and **fails** if a GIF is over 40 million pixels across all its frames or if the final README is over 2 MiB. The recorder drops duplicate frames; keep GIFs about 1000 pixels wide. External links are removed from the embedded copy, which is expected.
 
 ## Release
 

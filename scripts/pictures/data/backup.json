@@ -1,0 +1,9 @@
+{
+  "format": "tagvertor",
+  "version": 1,
+  "hosts": ["shop.test", "staging.shop.test"],
+  "variables": [
+    { "name": "token", "value": "s3ss-demo-new", "persistent": true },
+    { "name": "api_key", "value": "sk_test_made_up_4f2a9c", "persistent": true }
+  ]
+}
