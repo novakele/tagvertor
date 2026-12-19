@@ -3,7 +3,7 @@
  * HTTP History rows on shop.test, and Tagvertor uninstalled so the install can be shown.
  * Run server.mjs first. Never use a Caido with client data.
  */
-import { createReplaySession, rawRequest, routeHost, sendThroughProxy, uninstallPlugin, useNewProject } from "./lib/caido.mjs";
+import { createReplaySession, rawRequest, routeHost, sendThroughProxy, uninstallPlugin, useNewProject } from "caido-pictures";
 
 const PORT = Number(process.env.SHOP_PORT ?? 9080);
 await routeHost("shop.test", process.env.SHOP_IP ?? "127.0.0.1");

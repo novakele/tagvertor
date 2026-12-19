@@ -104,7 +104,7 @@ Tested on Linux and Windows 11, including the Windows desktop app. Not tested so
 
 ## README images
 
-Retake them with `scripts/pictures/` (see its README): `prepare.mjs` fills a fresh test Caido with made-up data, `pictures.mjs` takes every picture or the steps you name, `lib/check.mjs` checks the limits. `lib/` is copied from `caido-plugin-design/tools/readme-media`: fix it there first.
+Retake them with `scripts/pictures/` (see its README): `prepare.mjs` fills a fresh test Caido with made-up data, `pictures.mjs` takes every picture or the steps you name, `pnpm check` checks the limits. Only those two files are Tagvertor-specific; the engine comes from the shared `caido-pictures` package (`git.breakme.ca/reparationlanglois/Caido-pictures`), imported by name — fix the engine there, then bump its version in `scripts/pictures/package.json`.
 
 `caido-dev build` embeds README images in the package. It lowers each image's WebP quality until it fits in 100 KiB (a big GIF turns blurry first), and **fails** if a GIF is over 40 million pixels across all its frames or if the final README is over 2 MiB. The recorder drops duplicate frames; keep GIFs about 1000 pixels wide. `demo.gif` is cropped to the right of Caido's sidebar, which keeps it sharp and leaves out the account status icon. External links are removed from the embedded copy, which is expected.
 
