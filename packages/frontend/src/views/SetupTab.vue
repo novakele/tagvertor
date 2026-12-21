@@ -14,13 +14,47 @@ import {
 } from "@/backup";
 import Switch from "@/components/Switch.vue";
 import { useSDK } from "@/plugins/sdk";
-import { cleanHost, hosts, saveHosts } from "@/setup";
+import {
+  cleanHost,
+  droppedScopePatterns,
+  followedScope,
+  following,
+  followMessage,
+  hosts,
+  saveHosts,
+  scopes,
+  startFollow,
+  stopFollow,
+} from "@/setup";
 
 const sdk = useSDK();
 const ON_OFF = [
   { id: false, label: "Off" },
   { id: true, label: "On" },
 ] as const;
+
+// Follow a Caido scope: mirror its hosts into the rule and keep in step.
+const followOn = computed({
+  get: () => following.value,
+  set: (on: boolean) => {
+    if (!on) {
+      stopFollow(sdk);
+      return;
+    }
+    const first = followedScope.value?.id ?? scopes.value[0]?.id;
+    if (first === undefined) {
+      sdk.window.showToast("Create a scope in Caido's Scope page first", {
+        variant: "warning",
+      });
+      return;
+    }
+    void startFollow(sdk, first);
+  },
+});
+const chosenScope = computed({
+  get: () => followedScope.value?.id ?? "",
+  set: (id: string) => void startFollow(sdk, id),
+});
 /** The hosts by name; `*` is the Every host switch. */
 const named = computed(() => hosts.value.filter((h) => h !== "*"));
 const everyHost = computed({
@@ -169,6 +203,57 @@ const doImport = async () => {
   <div class="p-6 rounded bg-surface-raised flex gap-12 h-full overflow-auto">
     <div class="w-160 max-w-full flex flex-col gap-7">
       <section class="flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-caption font-bold uppercase text-fg-muted">
+            Follow a Caido scope
+          </h2>
+          <Switch
+            v-model="followOn"
+            label="Follow a Caido scope"
+            :options="ON_OFF"
+            testid="follow-scope"
+          />
+        </div>
+        <p class="text-caption text-fg-muted">
+          Convert tags for exactly the hosts in a Caido scope, and stay in step
+          with it as you edit or switch scopes. While on, the host list below is
+          read-only.
+        </p>
+        <label v-if="followOn" class="flex items-center gap-2">
+          <span class="text-fg-muted">Scope</span>
+          <select
+            v-model="chosenScope"
+            data-testid="scope-select"
+            class="flex-1 px-2 py-1 rounded bg-surface-subtle border border-line-subtle text-fg-default"
+          >
+            <option v-for="s in scopes" :key="s.id" :value="s.id">
+              {{ s.name }}
+            </option>
+          </select>
+        </label>
+        <p v-if="followOn && scopes.length === 0" class="text-caption">
+          <i class="fas fa-triangle-exclamation"></i>
+          No scope exists yet. Create one in Caido's Scope page first.
+        </p>
+        <p
+          v-if="droppedScopePatterns.length > 0"
+          class="text-caption text-fg-muted"
+          data-testid="scope-dropped"
+        >
+          <i class="fas fa-triangle-exclamation"></i>
+          Left out — the Upstream rule can't express these:
+          <span class="font-mono">{{ droppedScopePatterns.join(", ") }}</span>
+        </p>
+        <p
+          v-if="followMessage"
+          class="text-caption text-fg-warn"
+          data-testid="follow-notice"
+        >
+          <i class="fas fa-triangle-exclamation"></i> {{ followMessage }}
+        </p>
+      </section>
+
+      <section class="flex flex-col gap-2">
         <h2 class="text-caption font-bold uppercase text-fg-muted">Hosts</h2>
         <p class="text-fg-muted">
           Tags are converted in requests sent to these hosts, from Replay,
@@ -176,51 +261,80 @@ const doImport = async () => {
           A wildcard such as *.example.com covers every subdomain but not
           example.com itself, so add both if you need them.
         </p>
-        <form class="flex gap-2 mt-1" @submit.prevent="add">
-          <InputText
-            v-model="entry"
-            class="flex-1"
-            data-testid="host"
-            placeholder="target.example.com or *.example.com"
-          />
-          <Button
-            type="submit"
-            label="Enable host"
-            icon="fas fa-plus"
-            :disabled="busy"
-          />
-        </form>
-        <div>
-          <div
-            v-for="host in named"
-            :key="host"
-            class="flex items-center gap-3 py-2 border-b border-line-subtle"
-            data-testid="enabled-host"
-          >
+
+        <template v-if="following">
+          <p class="text-fg-muted" data-testid="following-banner">
             <i class="fas fa-circle-check text-fg-success"></i>
-            <span class="font-mono flex-1">{{ host }}</span>
-            <Button
-              label="Remove"
-              size="small"
-              severity="secondary"
-              outlined
-              :disabled="busy"
-              @click="
-                save(
-                  hosts.filter((h) => h !== host),
-                  `${host} removed`,
-                )
-              "
-            />
-          </div>
-          <p v-if="hosts.length === 0" class="py-2">
-            <i class="fas fa-triangle-exclamation"></i>
-            No host is enabled yet. Tags are sent exactly as you type them.
+            Following the Caido scope
+            <strong>{{ followedScope?.name }}</strong>. These hosts come from it
+            — edit them on Caido's Scope page.
           </p>
-        </div>
+          <div>
+            <div
+              v-for="host in hosts"
+              :key="host"
+              class="flex items-center gap-3 py-2 border-b border-line-subtle"
+              data-testid="scope-host"
+            >
+              <i class="fas fa-circle-check text-fg-success"></i>
+              <span class="font-mono flex-1">{{
+                host === "*" ? "every host (*)" : host
+              }}</span>
+            </div>
+            <p v-if="hosts.length === 0" class="py-2">
+              <i class="fas fa-triangle-exclamation"></i>
+              This scope has no host Tagvertor can use, so nothing is converted.
+            </p>
+          </div>
+        </template>
+
+        <template v-else>
+          <form class="flex gap-2 mt-1" @submit.prevent="add">
+            <InputText
+              v-model="entry"
+              class="flex-1"
+              data-testid="host"
+              placeholder="target.example.com or *.example.com"
+            />
+            <Button
+              type="submit"
+              label="Enable host"
+              icon="fas fa-plus"
+              :disabled="busy"
+            />
+          </form>
+          <div>
+            <div
+              v-for="host in named"
+              :key="host"
+              class="flex items-center gap-3 py-2 border-b border-line-subtle"
+              data-testid="enabled-host"
+            >
+              <i class="fas fa-circle-check text-fg-success"></i>
+              <span class="font-mono flex-1">{{ host }}</span>
+              <Button
+                label="Remove"
+                size="small"
+                severity="secondary"
+                outlined
+                :disabled="busy"
+                @click="
+                  save(
+                    hosts.filter((h) => h !== host),
+                    `${host} removed`,
+                  )
+                "
+              />
+            </div>
+            <p v-if="hosts.length === 0" class="py-2">
+              <i class="fas fa-triangle-exclamation"></i>
+              No host is enabled yet. Tags are sent exactly as you type them.
+            </p>
+          </div>
+        </template>
       </section>
 
-      <section class="flex flex-col gap-2">
+      <section v-if="!following" class="flex flex-col gap-2">
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-caption font-bold uppercase text-fg-muted">
             Every host

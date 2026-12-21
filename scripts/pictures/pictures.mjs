@@ -136,6 +136,15 @@ const steps = {
     await p.getByRole("button", { name: "Cancel" }).first().click();
   },
 
+  /** setup-scope.png: "Follow a Caido scope" on, hosts read-only from the scope.
+   *  Needs the "Shop staging" scope that prepare.mjs seeds. */
+  async scope() {
+    await tab("setup");
+    await t("follow-scope-true").click(); await p.waitForTimeout(1200); await rest();
+    await still("setup-scope");
+    await t("follow-scope-false").click(); await p.waitForTimeout(400);
+  },
+
   /** variables.png. */
   async variables() {
     await tab("variables"); await rest(); await still("variables");

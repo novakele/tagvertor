@@ -149,8 +149,16 @@ const screenshot = () => {
   }
 };
 
-watch([layout, match, focused, choices, columns, numbers, shotFrame], () =>
-  sdk.storage.set({
+watch([layout, match, focused, choices, columns, numbers, shotFrame], () => {
+  // Merge: the shared storage blob also holds other tabs' keys (e.g. the
+  // followed scope); replacing it wholesale would wipe them.
+  const current = sdk.storage.get();
+  const base =
+    current !== null && typeof current === "object" && !Array.isArray(current)
+      ? current
+      : {};
+  void sdk.storage.set({
+    ...base,
     sentLayout: layout.value,
     sentMatch: match.value,
     sentFocus: focused.value,
@@ -158,8 +166,8 @@ watch([layout, match, focused, choices, columns, numbers, shotFrame], () =>
     sentColumns: columns.value,
     sentNumbers: numbers.value,
     shotFrame: shotFrame.value,
-  }),
-);
+  });
+});
 
 const setHeader = ({ name, automatic }: HeaderChoice, shown: boolean) => {
   const { [name.toLowerCase()]: _, ...others } = choices.value;

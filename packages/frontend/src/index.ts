@@ -6,7 +6,7 @@ import { registerCommands } from "./commands";
 import RequestPreview from "./components/RequestPreview.vue";
 import { tagExtension } from "./editor/extension";
 import { SDKPlugin } from "./plugins/sdk";
-import { loadSetup } from "./setup";
+import { loadSetup, refreshFollow, syncFromScope } from "./setup";
 import { PAGE } from "./state";
 import "./styles/index.css";
 import type { FrontendSDK } from "./types";
@@ -23,10 +23,18 @@ export const init = (sdk: FrontendSDK) => {
   app.mount(root);
 
   const refreshSetup = () =>
-    loadSetup(sdk).catch((err) =>
-      sdk.log.error(`Tagvertor setup check failed: ${err}`),
-    );
+    loadSetup(sdk)
+      .then(() => refreshFollow(sdk))
+      .catch((err) => sdk.log.error(`Tagvertor setup check failed: ${err}`));
   refreshSetup();
+
+  // Live-follow: when the selected scope changes (or scopes are edited and
+  // reselected), re-sync the followed scope into the Upstream rule.
+  sdk.scopes.onCurrentScopeChange(() => {
+    void syncFromScope(sdk).catch((err) =>
+      sdk.log.error(`Tagvertor scope sync failed: ${err}`),
+    );
+  });
 
   // Refresh on every visit: the rule can also be edited in Caido's settings.
   sdk.navigation.addPage(PAGE, { body: root, onEnter: refreshSetup });

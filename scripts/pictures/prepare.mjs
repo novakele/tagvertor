@@ -3,12 +3,28 @@
  * HTTP History rows on shop.test, and Tagvertor uninstalled so the install can be shown.
  * Run server.mjs first. Never use a Caido with client data.
  */
-import { createReplaySession, rawRequest, routeHost, sendThroughProxy, uninstallPlugin, useNewProject } from "caido-pictures";
+import { createReplaySession, graphql, rawRequest, routeHost, sendThroughProxy, uninstallPlugin, useNewProject } from "caido-pictures";
 
 const PORT = Number(process.env.SHOP_PORT ?? 9080);
 await routeHost("shop.test", process.env.SHOP_IP ?? "127.0.0.1");
 await useNewProject("README pictures");
 await uninstallPlugin("tagvertor");
+
+// A Caido scope so the Setup tab's "Follow a Caido scope" dropdown has something
+// to pick (the `scope` picture). Idempotent across re-runs.
+try {
+  const { scopes } = await graphql(`query { scopes { name } }`);
+  if (!(scopes ?? []).some((s) => s.name === "Shop staging")) {
+    await graphql(
+      `mutation ($input: CreateScopeInput!) {
+         createScope(input: $input) { scope { id } error { __typename } }
+       }`,
+      { input: { name: "Shop staging", allowlist: ["*.shop.test"], denylist: ["cdn.shop.test"] } },
+    );
+  }
+} catch (e) {
+  console.log(`scope seed skipped: ${e.message}`);
+}
 
 const replay = (name, raw) => createReplaySession(name, raw, { host: "shop.test", port: PORT });
 const order = '{"user":"admin","note":"<@base64>hello world</@base64>"}';

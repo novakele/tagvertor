@@ -30,7 +30,7 @@ The build writes `dist/plugin_package.zip`.
 | `packages/shared/src/api.ts` | Types and events shared by backend and frontend |
 | `packages/backend/src/upstream.ts` | Rewrites requests as they leave Caido, keeps the Sent log |
 | `packages/backend/src/variables.ts` | Saved variables, in SQLite |
-| `packages/frontend/src/setup.ts` | Manages the enabled hosts |
+| `packages/frontend/src/setup.ts` | Manages the enabled hosts, and the optional "follow a Caido scope" mode that mirrors a scope into the rule. `scopeToRuleHosts` maps scope patterns to rule hosts (unit-tested) |
 | `packages/frontend/src/backup.ts` | Back up and restore: the export file format (`format: "tagvertor"`, `version: 1`), strict reading, and the import preview. The Setup tab warns before **every** export because the file holds variable values in plain text: keep that |
 | `packages/frontend/src/commands.ts` | Menus, shortcut, toolbar button |
 | `packages/frontend/src/replay.ts` | Reads the request open in Replay, including unsent edits |
@@ -76,7 +76,9 @@ Seen on Caido 0.60.1 with SDK 0.57. Check again after upgrades.
 - At startup, Caido loads that rule **before** it starts plugins, so it is not connected after a restart. `reconnect.ts` saves the same rule again to fix it.
 - A backend event handler stops running once it returns. Await anything it started, such as `pendingWrites()`.
 - Caido can reload an editor at any time, which clears its selection. Read the selection once, as `selectionTarget` does, and check it before changing the text.
-- `*.example.com` does not match `example.com`. Caido rejects uppercase hosts, `host:port` and IPv6 in the rule.
+- `*.example.com` does not match `example.com`. Caido rejects uppercase hosts, `host:port` and IPv6 in the rule. `scopeToRuleHosts` runs scope patterns through `cleanHost` and drops the ones that can't become a plain host.
+- `sdk.scopes` (frontend) has `getScopes()`, `getCurrentScope()` and `onCurrentScopeChange()`. There is **no** event for a scope's contents changing, only for the selection changing — so follow re-syncs on `onCurrentScopeChange` and on each page visit, not on every edit.
+- `sdk.storage` is one shared blob for the whole frontend. Every writer must merge (`{ ...sdk.storage.get(), … }`), or it wipes other tabs' keys (Sent tab layout, the followed scope).
 - HTTP History and Replay store the request as typed. Only the Sent tab shows the converted one.
 - Replay view modes receive the last **sent** request, or nothing before the first send. Use `openReplayRequest` instead.
 - In HTTP History and Intercept, view modes receive the selected request, and `when` hides the view for requests without tags. Intercept passes the original request, **without** the user's edits, but the edits are converted when forwarded.
