@@ -4,29 +4,14 @@
 
 ![Select text, insert a base64 tag, and send the request](docs/images/demo.gif)
 
-- [Install](#install)
 - [Convert your first request](#convert-your-first-request)
 - [See what will be sent](#see-what-will-be-sent)
 - [Everyday use](#everyday-use)
 - [Recipes](#recipes)
 - [Something is not working](#something-is-not-working)
+- [Install](#install)
 - [All tags](docs/TAGS.md)
 - [Roadmap](ROADMAP.md)
-
-## Install
-
-You need Caido. Tagvertor was tested on version 0.60.1, on Linux and Windows.
-
-1. [Download `plugin_package.zip`](https://github.com/novakele/tagvertor/releases/latest/download/plugin_package.zip), always the latest version ([what's new](https://github.com/novakele/tagvertor/releases/latest)). **Do not unzip it.**
-2. In Caido, open **Plugins** in the left sidebar (1), then click **Install Package** (2) and choose the zip.
-
-   ![The Plugins page, with the sidebar entry and the Install Package button marked](docs/images/install.png)
-
-3. Open the **Installed** tab. Tagvertor should be listed, and a **Tagvertor** entry appears at the bottom of the left sidebar.
-
-   ![Tagvertor in the list of installed plugins](docs/images/installed.png)
-
-No release yet, or you want the latest code? [Build the zip yourself](#build-from-source).
 
 ## Convert your first request
 
@@ -55,6 +40,18 @@ Open **Tagvertor** in the sidebar, then **Setup** (1). Type a host (2) and click
 
 > [!WARNING]
 > Enabled hosts are converted for Replay, Automate **and your proxied browser**. With every host enabled, any page you visit could put tags in its own requests, for example `<@get_token/>` to read one of your variables. Enable only your targets.
+
+### Follow a Caido scope
+
+Instead of keeping a separate host list, Tagvertor can mirror a **Caido scope**. In **Setup**, turn on **Follow a Caido scope** and pick one. The scope's included hosts become the enabled hosts, and Tagvertor keeps them in step as you edit the scope or switch to another — the host list turns read-only while following.
+
+![The Setup tab following a Caido scope: the switch on, a scope chosen, and the hosts read-only from it](docs/images/setup-scope.png)
+
+- A scope entry Caido's upstream rule can't express — an IP range or IPv6 address — is **left out**, and Setup lists exactly which. A `host:port` such as `shop.test:8443` is kept but matched on the host (`shop.test`), on any port, because the rule has no port.
+- Updates to a scope's hosts are picked up when you switch scopes or reopen the Tagvertor page, not the instant you type them in Caido.
+- If the followed scope is deleted, following stops and its last hosts stay enabled, so conversion never silently widens.
+
+Turn the switch off to go back to the manual list; the hosts from the scope stay as ordinary entries you can edit.
 
 ## See what will be sent
 
@@ -266,6 +263,21 @@ Tag names, argument order and results follow Hackvertor, so you can paste payloa
 | Other | `check` `random_unicode` `random_hex_mixed`, fake data (`fake_...`), AES with `CFB8` |
 
 Tag Automator and Jigsaw Mode are not included either. Tags that are not supported get a wavy underline in Replay.
+
+## Install
+
+You need Caido. Tagvertor was tested on version 0.60.1, on Linux and Windows.
+
+1. [Download `plugin_package.zip`](https://github.com/novakele/tagvertor/releases/latest/download/plugin_package.zip), always the latest version ([what's new](https://github.com/novakele/tagvertor/releases/latest)). **Do not unzip it.**
+2. In Caido, open **Plugins** in the left sidebar (1), then click **Install Package** (2) and choose the zip.
+
+   ![The Plugins page, with the sidebar entry and the Install Package button marked](docs/images/install.png)
+
+3. Open the **Installed** tab. Tagvertor should be listed, and a **Tagvertor** entry appears at the bottom of the left sidebar.
+
+   ![Tagvertor in the list of installed plugins](docs/images/installed.png)
+
+No release yet, or you want the latest code? [Build the zip yourself](#build-from-source).
 
 ## Build from source
 
