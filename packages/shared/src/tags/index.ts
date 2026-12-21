@@ -4,6 +4,7 @@ import { cryptoTags } from "./crypto";
 import { dynamicTags, variableTag } from "./dynamic";
 import { encodeTags } from "./encode";
 import { textTags } from "./text";
+import { viewstateTags } from "./viewstate";
 import { webTags } from "./web";
 
 export const TAGS: TagDef[] = [
@@ -11,6 +12,7 @@ export const TAGS: TagDef[] = [
   ...webTags,
   ...cryptoTags,
   ...textTags,
+  ...viewstateTags,
   ...dynamicTags,
 ];
 

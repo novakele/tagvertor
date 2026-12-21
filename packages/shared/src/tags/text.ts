@@ -12,6 +12,35 @@ import type { TagDef } from "../types";
 
 import { count, num, onText, regex, str, tagsFor } from "./define";
 
+/**
+ * Indent XML/HTML one node per line. A pragmatic formatter that splits on tag
+ * boundaries, not a parser.
+ * shortcut: breaks on `>` inside an attribute value and keeps mixed
+ * text+element content on one line; upgrade to a real tokenizer if that bites.
+ */
+export function prettyXml(xml: string): string {
+  const nodes = xml
+    .replace(/\r\n?/g, "\n")
+    .trim()
+    .replace(/>\s+</g, "><") // drop whitespace-only text between tags
+    .replace(/></g, ">\n<")
+    .split("\n");
+  const pad = "  ";
+  let depth = 0;
+  const out: string[] = [];
+  for (const node of nodes) {
+    const closing = /^<\//.test(node);
+    const standalone =
+      /^<[?!]/.test(node) || // declaration, comment, doctype, CDATA
+      /\/>$/.test(node) || // self-closing
+      /^<([\w:.-]+)(\s[^>]*)?>.*<\/\1>$/.test(node); // open+content+close
+    if (closing) depth = Math.max(depth - 1, 0);
+    out.push(pad.repeat(depth) + node);
+    if (!closing && !standalone && /^<[\w:.-]/.test(node)) depth++;
+  }
+  return out.join("\n");
+}
+
 const s = tagsFor("String");
 s.add(
   "uppercase",
@@ -42,6 +71,30 @@ s.add(
 );
 s.add("length", "Number of bytes, as counted by Content-Length", (s) =>
   String(s.length),
+);
+s.add(
+  "json_beautify",
+  "Pretty-print JSON with two-space indentation",
+  onText((t) => {
+    try {
+      return JSON.stringify(JSON.parse(t), null, 2);
+    } catch {
+      throw new Error("input is not valid JSON");
+    }
+  }),
+  {
+    aliases: ["json_pretty"],
+    example: '<@json_beautify>{"a":1,"b":[2,3]}</@json_beautify>',
+  },
+);
+s.add(
+  "xml_beautify",
+  "Indent XML or HTML, one node per line",
+  onText(prettyXml),
+  {
+    aliases: ["xml_pretty"],
+    example: "<@xml_beautify><a><b>1</b></a></@xml_beautify>",
+  },
 );
 s.add(
   "substring",
