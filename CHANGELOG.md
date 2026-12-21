@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.8]
+
+- **ViewState tag.** `<@viewstate>` decodes an unencrypted ASP.NET ViewState (the LosFormatter / ObjectStateFormatter binary format) into a readable tree. Encrypted ViewState is opaque and is refused.
+- **Pretty tags.** `<@json_pretty>` and `<@xml_pretty>` reindent a JSON or XML body by changing white space only.
+- **Follow a Caido scope.** In Setup, mirror a Caido scope into the Upstream Plugins rule instead of listing hosts by hand. It re-syncs when you switch scopes, and scope patterns Caido can't accept as a plain host are dropped.
+
 ## [0.1.7]
 
 - **New layout**, shared with BetterScreenshot: settings in a panel on the left, in groups, each choice a switch. Convert lists the tags on the left; Variables has its form on the left and shows the tag as you type a name; Setup is grouped into Hosts, Every host and Back up and restore
