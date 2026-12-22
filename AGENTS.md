@@ -110,6 +110,10 @@ Retake them with `scripts/pictures/` (see its README): `prepare.mjs` fills a fre
 
 `caido-dev build` embeds README images in the package. It lowers each image's WebP quality until it fits in 100 KiB (a big GIF turns blurry first), and **fails** if a GIF is over 40 million pixels across all its frames or if the final README is over 2 MiB. The recorder drops duplicate frames; keep GIFs about 1000 pixels wide. `demo.gif` is cropped to the right of Caido's sidebar, which keeps it sharp and leaves out the account status icon. External links are removed from the embedded copy, which is expected.
 
+## Versioning
+
+Version is `MAJOR.MINOR.PATCH` (currently `0.X.Y`). A **new feature or capability** bumps the **minor** and resets the patch (`0.1.7 → 0.2.0`); a **fix** for an existing feature bumps the **patch** (`0.2.0 → 0.2.1`).
+
 ## Release
 
 Forgejo (`git.breakme.ca/reparationlanglois/tagvertor`) is the source. It mirrors to GitHub (`novakele/tagvertor`), where the Caido store reads releases. **Never commit, merge or tag on GitHub:** the mirror overwrites it.
