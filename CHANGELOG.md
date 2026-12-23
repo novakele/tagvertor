@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.0]
+
+- **SOAP tags.** `<@soap>` wraps XML in a SOAP 1.2 envelope Body, and `<@d_soap>` returns the inner XML of a SOAP envelope's Body (SOAP 1.1 or 1.2). A SOAP Fault or non-XML input is reported as an issue.
+
 ## [0.1.8]
 
 - **ViewState tag.** `<@viewstate>` decodes an unencrypted ASP.NET ViewState (the LosFormatter / ObjectStateFormatter binary format) into a readable tree. Encrypted ViewState is opaque and is refused.
