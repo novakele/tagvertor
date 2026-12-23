@@ -39,6 +39,39 @@ dec.add(
   { example: "<@d_saml>s0m0y8i00U%2B0AwA%3D</@d_saml>" },
 );
 
+// SOAP Body extract: namespace-agnostic local-name scan (soap-contract.md). No
+// XML parser — slice around the Body tags so the inner bytes are left unchanged.
+const soapBody = (s: string): string => {
+  if (!/^\s*</.test(s)) throw new Error("input is not a SOAP envelope");
+  const open = /<([A-Za-z_][\w.-]*:)?Body(\s[^>]*)?>/.exec(s);
+  if (!open) throw new Error("no SOAP Body element");
+  const start = open.index + open[0].length;
+  const close = /<\/([A-Za-z_][\w.-]*:)?Body\s*>/g;
+  close.lastIndex = start;
+  const end = close.exec(s);
+  if (!end) throw new Error("no SOAP Body element");
+  const inner = s.slice(start, end.index);
+  if (/<([A-Za-z_][\w.-]*:)?Fault[\s/>]/.test(inner))
+    throw new Error("SOAP Fault in response");
+  return inner.trim();
+};
+enc.add(
+  "soap",
+  "Wrap XML in a SOAP 1.2 envelope Body",
+  (s) =>
+    `<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope"><soap:Body>${s}</soap:Body></soap:Envelope>`,
+  { example: "<@soap><ok>yes</ok></@soap>" },
+);
+dec.add(
+  "d_soap",
+  "Return the inner XML of a SOAP envelope's Body (SOAP 1.1 or 1.2)",
+  (s) => soapBody(s),
+  {
+    example:
+      '<@d_soap><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Header/><s:Body><ok>yes</ok></s:Body></s:Envelope></@d_soap>',
+  },
+);
+
 const xss = tagsFor("XSS");
 const js = (name: string) => ({ example: `<@${name}>alert(1)</@${name}>` });
 xss.add(
